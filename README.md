@@ -1,6 +1,28 @@
+<p align="center">
+  <img src="docs/images/hero-banner.jpg" alt="Clipboard Security Guard Banner" width="100%" />
+</p>
+
 # Clipboard Security Guard
 
 **Clipboard Security Guard** is a lightweight, local-only Windows desktop utility that helps prevent accidental pasting of sensitive information (passwords, API keys, private keys, internal addresses, confidential text) into untrusted or external applications.
+
+---
+
+## Visual Overview
+
+### Paste Confirmation Alert
+When you press `Ctrl+V` or `Shift+Insert` with flagged clipboard content inside an external (non-trusted) application, Clipboard Security Guard pauses the paste and displays a clear confirmation prompt with redacted findings:
+
+<p align="center">
+  <img src="docs/images/confirm-dialog-preview.jpg" alt="Confirm Paste Dialog" width="85%" />
+</p>
+
+### Dashboard & Redacted Event History
+Monitor protection status, current clipboard risk level, daily detection counts, and redacted event logs without ever storing raw clipboard content:
+
+<p align="center">
+  <img src="docs/images/dashboard-preview.jpg" alt="Clipboard Security Guard Dashboard" width="90%" />
+</p>
 
 ---
 
@@ -17,7 +39,7 @@
   - Internal/private IP addresses, internal hostnames & intranet URLs
   - Confidential labels & custom keywords
   - Email addresses & phone numbers
-- **External Application Protection:** Lets you copy freely and paste normally into apps you trust. When you press `Ctrl+V` or `Shift+Insert` with flagged content inside an external (non-trusted) application, a confirmation prompt appears showing the risk level and redacted findings.
+- **External Application Protection:** Lets you copy freely and paste normally into apps you trust. Flagged pastes into external apps require explicit confirmation.
 - **One-Time Safe Confirmation:** Each prompt lets you choose:
   - **Allow this paste once** (valid for 30 seconds by default; automatically invalidated if the clipboard or active window changes)
   - **Cancel paste** (keeps your clipboard intact without pasting)
