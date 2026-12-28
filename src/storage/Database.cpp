@@ -304,6 +304,7 @@ bool Database::saveSettings(const policy::AppSettings& rawSettings) {
     analysisObj["internal_dns_suffixes"] = toJsonArray(s.ruleConfig.internalDnsSuffixes);
     analysisObj["internal_domains"] = toJsonArray(s.ruleConfig.internalDomains);
     analysisObj["confidential_markers"] = toJsonArray(s.ruleConfig.confidentialMarkers);
+    analysisObj["critical_keywords"] = toJsonArray(s.ruleConfig.criticalKeywords);
     analysisObj["code_repository_paths"] = toJsonArray(s.ruleConfig.codeRepositoryPaths);
 
     QJsonObject history;
@@ -385,6 +386,9 @@ policy::AppSettings Database::loadSettings() {
                 }
                 if (obj.contains("confidential_markers")) {
                     s.ruleConfig.confidentialMarkers = fromJsonArray(obj.value("confidential_markers").toArray());
+                }
+                if (obj.contains("critical_keywords")) {
+                    s.ruleConfig.criticalKeywords = fromJsonArray(obj.value("critical_keywords").toArray());
                 }
                 if (obj.contains("code_repository_paths")) {
                     s.ruleConfig.codeRepositoryPaths = fromJsonArray(obj.value("code_repository_paths").toArray());

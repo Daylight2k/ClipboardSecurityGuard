@@ -236,7 +236,7 @@ void SettingsWindow::buildRulesTab() {
 
     rulesTable_ = new QTableWidget(0, 4, page);
     rulesTable_->verticalHeader()->setVisible(false);
-    rulesTable_->verticalHeader()->setDefaultSectionSize(42);
+    rulesTable_->verticalHeader()->setDefaultSectionSize(48);
     rulesTable_->setShowGrid(false);
     rulesTable_->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     rulesTable_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Fixed);
@@ -244,7 +244,7 @@ void SettingsWindow::buildRulesTab() {
     rulesTable_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
     rulesTable_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
     rulesTable_->setColumnWidth(0, 52);
-    rulesTable_->setColumnWidth(2, 132);
+    rulesTable_->setColumnWidth(2, 144);
     rulesTable_->setSelectionMode(QAbstractItemView::NoSelection);
     rulesTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(rulesTable_);
@@ -255,33 +255,32 @@ void SettingsWindow::buildRulesTab() {
 void SettingsWindow::buildDomainsTab() {
     auto* page = new QWidget(this);
     auto* form = new QFormLayout(page);
-    form->setSpacing(12);
+    form->setSpacing(10);
 
     dnsSuffixesLabel_ = new QLabel(page);
     dnsSuffixesEdit_ = new QPlainTextEdit(page);
-    dnsSuffixesEdit_->setMaximumHeight(85);
+    dnsSuffixesEdit_->setMaximumHeight(72);
 
     internalDomainsLabel_ = new QLabel(page);
     internalDomainsEdit_ = new QPlainTextEdit(page);
-    internalDomainsEdit_->setMaximumHeight(85);
-
-    confidentialSeverityLabel_ = new QLabel(page);
-    confidentialSeverityCombo_ = new QComboBox(page);
-    confidentialSeverityCombo_->addItems({"", ""});
-    confidentialSeverityCombo_->setMinimumWidth(160);
+    internalDomainsEdit_->setMaximumHeight(72);
 
     confidentialMarkersLabel_ = new QLabel(page);
     confidentialMarkersEdit_ = new QPlainTextEdit(page);
-    confidentialMarkersEdit_->setMaximumHeight(90);
+    confidentialMarkersEdit_->setMaximumHeight(82);
+
+    criticalKeywordsLabel_ = new QLabel(page);
+    criticalKeywordsEdit_ = new QPlainTextEdit(page);
+    criticalKeywordsEdit_->setMaximumHeight(82);
 
     repoPathsLabel_ = new QLabel(page);
     repoPathsEdit_ = new QPlainTextEdit(page);
-    repoPathsEdit_->setMaximumHeight(85);
+    repoPathsEdit_->setMaximumHeight(72);
 
     form->addRow(dnsSuffixesLabel_, dnsSuffixesEdit_);
     form->addRow(internalDomainsLabel_, internalDomainsEdit_);
-    form->addRow(confidentialSeverityLabel_, confidentialSeverityCombo_);
     form->addRow(confidentialMarkersLabel_, confidentialMarkersEdit_);
+    form->addRow(criticalKeywordsLabel_, criticalKeywordsEdit_);
     form->addRow(repoPathsLabel_, repoPathsEdit_);
 
     addTabPage(page);
@@ -391,10 +390,8 @@ void SettingsWindow::retranslateUi() {
 
     dnsSuffixesLabel_->setText(I18n::tr("settings.dns_suffixes"));
     internalDomainsLabel_->setText(I18n::tr("settings.int_domains"));
-    confidentialSeverityLabel_->setText(I18n::tr("settings.conf_severity"));
-    confidentialSeverityCombo_->setItemText(0, I18n::tr("severity.warning"));
-    confidentialSeverityCombo_->setItemText(1, I18n::tr("severity.critical"));
     confidentialMarkersLabel_->setText(I18n::tr("settings.conf_markers"));
+    criticalKeywordsLabel_->setText(I18n::tr("settings.crit_keywords"));
     repoPathsLabel_->setText(I18n::tr("settings.repo_paths"));
 
     historyEnabledCheck_->setText(I18n::tr("settings.hist_enable"));
@@ -440,9 +437,8 @@ void SettingsWindow::reloadFromCoordinator() {
 
     dnsSuffixesEdit_->setPlainText(vectorToLines(s.ruleConfig.internalDnsSuffixes));
     internalDomainsEdit_->setPlainText(vectorToLines(s.ruleConfig.internalDomains));
-    const auto markerSev = s.ruleConfig.effectiveSeverity("SOURCE_CONFIDENTIAL_MARKER", FindingSeverity::Warning);
-    confidentialSeverityCombo_->setCurrentIndex(markerSev == FindingSeverity::Critical ? 1 : 0);
     confidentialMarkersEdit_->setPlainText(vectorToLines(s.ruleConfig.confidentialMarkers));
+    criticalKeywordsEdit_->setPlainText(vectorToLines(s.ruleConfig.criticalKeywords));
     repoPathsEdit_->setPlainText(vectorToLines(s.ruleConfig.codeRepositoryPaths));
 
     historyEnabledCheck_->setChecked(s.historyEnabled);
@@ -469,25 +465,14 @@ void SettingsWindow::reloadFromCoordinator() {
         auto* comboWrap = new QWidget(rulesTable_);
         comboWrap->setStyleSheet("background: transparent;");
         auto* comboLay = new QHBoxLayout(comboWrap);
-        comboLay->setContentsMargins(4, 4, 4, 4);
+        comboLay->setContentsMargins(6, 0, 6, 0);
+        comboLay->setAlignment(Qt::AlignVCenter);
         auto* sevCombo = new QComboBox(comboWrap);
         sevCombo->addItems({I18n::tr("severity.warning"), I18n::tr("severity.critical")});
-        sevCombo->setMinimumHeight(26);
-        sevCombo->setMinimumWidth(112);
+        sevCombo->setFixedHeight(32);
+        sevCombo->setFixedWidth(124);
         const auto effSev = s.ruleConfig.effectiveSeverity(rule.ruleId, rule.defaultSeverity);
         sevCombo->setCurrentIndex(effSev == FindingSeverity::Critical ? 1 : 0);
-        if (rule.ruleId == "SOURCE_CONFIDENTIAL_MARKER") {
-            connect(sevCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
-                if (confidentialSeverityCombo_->currentIndex() != index) {
-                    confidentialSeverityCombo_->setCurrentIndex(index);
-                }
-            });
-            connect(confidentialSeverityCombo_, &QComboBox::currentIndexChanged, sevCombo, [sevCombo](int index) {
-                if (sevCombo->currentIndex() != index) {
-                    sevCombo->setCurrentIndex(index);
-                }
-            });
-        }
         comboLay->addWidget(sevCombo);
         rulesTable_->setCellWidget(i, 2, comboWrap);
 
@@ -637,6 +622,7 @@ void SettingsWindow::onSaveClicked() {
     s.ruleConfig.internalDnsSuffixes = linesToVector(dnsSuffixesEdit_->toPlainText());
     s.ruleConfig.internalDomains = linesToVector(internalDomainsEdit_->toPlainText());
     s.ruleConfig.confidentialMarkers = linesToVector(confidentialMarkersEdit_->toPlainText());
+    s.ruleConfig.criticalKeywords = linesToVector(criticalKeywordsEdit_->toPlainText());
     s.ruleConfig.codeRepositoryPaths = linesToVector(repoPathsEdit_->toPlainText());
 
     for (int i = 0; i < rulesTable_->rowCount(); ++i) {
@@ -652,8 +638,6 @@ void SettingsWindow::onSaveClicked() {
                 (sevCombo->currentIndex() == 1) ? FindingSeverity::Critical : FindingSeverity::Warning;
         }
     }
-    s.ruleConfig.severityOverrides["SOURCE_CONFIDENTIAL_MARKER"] =
-        (confidentialSeverityCombo_->currentIndex() == 1) ? FindingSeverity::Critical : FindingSeverity::Warning;
 
     s.historyEnabled = historyEnabledCheck_->isChecked();
     s.retentionDays = retentionCombo_->currentData().toInt();

@@ -58,8 +58,8 @@ const std::unordered_map<std::string_view, Entry>& table() {
         {"dash.card_warnings", {"Warnings Today", "Cảnh báo hôm nay", "오늘의 경고"}},
         {"dash.card_critical", {"Critical Detections Today", "Phát hiện nguy hiểm hôm nay", "오늘의 치명적 감지"}},
         {"dash.btn_trusted", {"Trusted Applications…", "Ứng dụng tin cậy…", "신뢰할 수 있는 앱…"}},
-        {"dash.btn_settings", {"Settings & Rules…", "Cài đặt & Quy tắc…", "설정 및 규칙…"}},
-        {"dash.btn_diag", {"Diagnostics & Local Test…", "Chẩn đoán & Kiểm tra nhanh…", "진단 및 로컬 테스트…"}},
+        {"dash.btn_settings", {"Settings && Rules…", "Cài đặt && Quy tắc…", "설정 및 규칙…"}},
+        {"dash.btn_diag", {"Diagnostics && Local Test…", "Chẩn đoán && Kiểm tra nhanh…", "진단 및 로컬 테스트…"}},
         {"dash.recent_events", {"<b>Recent Security Events (Redacted)</b>", "<b>Sự kiện bảo mật gần đây (Đã che dữ liệu nhạy cảm)</b>", "<b>최근 보안 이벤트 (민감 정보 가림 처리됨)</b>"}},
         {"risk.safe", {"Safe (%1/100)", "An toàn (%1/100)", "안전 (%1/100)"}},
         {"risk.warning", {"Warning (%1/100)", "Cảnh báo (%1/100)", "경고 (%1/100)"}},
@@ -176,9 +176,13 @@ const std::unordered_map<std::string_view, Entry>& table() {
             "Phát hiện chuỗi mã thông báo JWT (3 phần)",
             "3파트 JWT 형식 토큰 감지"}},
         {"rule.desc.SOURCE_CONFIDENTIAL_MARKER", {
-            "Detects configured confidentiality labels and custom keywords",
-            "Phát hiện nhãn tài liệu mật và từ khóa tùy chỉnh của bạn",
-            "설정된 기밀 표시 및 사용자 지정 키워드 감지"}},
+            "Detects configured warning labels and custom warning keywords",
+            "Phát hiện nhãn tài liệu mật và từ khóa cảnh báo (Warning) tùy chỉnh",
+            "설정된 경고 기밀 표시 및 사용자 지정 경고 키워드 감지"}},
+        {"rule.desc.CUSTOM_CRITICAL_KEYWORD", {
+            "Detects user-defined critical keywords (high risk)",
+            "Phát hiện từ khóa nguy hiểm (Critical) do bạn tự thêm",
+            "사용자가 추가한 치명적(Critical) 키워드 감지"}},
         {"rule.desc.INTERNAL_URL", {
             "Detects configured internal intranet URLs",
             "Phát hiện đường dẫn URL nội bộ đã cấu hình",
@@ -235,7 +239,8 @@ const std::unordered_map<std::string_view, Entry>& table() {
 
         {"settings.dns_suffixes", {"Internal DNS suffixes (one per line):", "Hậu tố DNS nội bộ (mỗi dòng 1 mục):", "내부 DNS 접미사 (줄당 하나):"}},
         {"settings.int_domains", {"Internal URL domains (one per line):", "Tên miền URL nội bộ (mỗi dòng 1 mục):", "내부 URL 도메인 (줄당 하나):"}},
-        {"settings.conf_markers", {"Confidential markers / custom keywords (one per line):", "Từ khóa / nhãn mật tùy chỉnh (mỗi dòng 1 mục):", "기밀 표시 / 사용자 지정 키워드 (줄당 하나):"}},
+        {"settings.conf_markers", {"Custom Warning keywords (one per line):", "Từ khóa Cảnh báo — Warning (mỗi dòng 1 mục):", "사용자 지정 경고(Warning) 키워드 (줄당 하나):"}},
+        {"settings.crit_keywords", {"Custom Critical keywords (one per line):", "Từ khóa Nguy hiểm — Critical (mỗi dòng 1 mục):", "사용자 지정 치명적(Critical) 키워드 (줄당 하나):"}},
         {"settings.repo_paths", {"Internal code repo paths (one per line):", "Đường dẫn thư mục mã nguồn nội bộ (mỗi dòng 1 mục):", "내부 코드 저장소 경로 (줄당 하나):"}},
 
         {"settings.hist_enable", {"Record redacted security event history in local SQLite database", "Lưu lịch sử sự kiện đã che bí mật vào SQLite cục bộ", "가림 처리된 보안 이벤트 기록을 로컬 SQLite에 저장"}},

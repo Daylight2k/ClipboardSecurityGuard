@@ -135,8 +135,8 @@ QPushButton#NavTabButton {
     border: none;
     border-bottom: 2px solid transparent;
     border-radius: 0px;
-    padding: 8px 14px;
-    font-weight: 500;
+    padding: 8px 16px;
+    font-weight: 600;
 }
 QPushButton#NavTabButton:hover {
     color: #111827;

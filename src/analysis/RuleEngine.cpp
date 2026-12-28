@@ -146,6 +146,7 @@ const std::vector<RuleDescriptor>& RuleEngine::defaultCatalog() {
         {"SECRET_PASSWORD_ASSIGNMENT", "Password Assignment", "Detects context-aware password or secret assignments", FindingSeverity::Critical, 82, true},
         {"SECRET_JWT", "JSON Web Token (JWT)", "Detects three-part JWT-like tokens", FindingSeverity::Warning, 68, true},
         {"SOURCE_CONFIDENTIAL_MARKER", "Confidential Marker", "Detects configured confidentiality labels", FindingSeverity::Warning, 55, true},
+        {"CUSTOM_CRITICAL_KEYWORD", "Custom Critical Keyword", "Detects user-defined high-risk critical keywords", FindingSeverity::Critical, 90, true},
         {"INTERNAL_URL", "Internal URL", "Detects configured internal intranet URLs", FindingSeverity::Warning, 48, true},
         {"INTERNAL_HOSTNAME", "Internal Hostname", "Detects configured internal DNS suffixes", FindingSeverity::Warning, 42, true},
         {"INTERNAL_IP", "Private/Internal IP", "Detects RFC1918 private IPv4 and private IPv6 addresses", FindingSeverity::Warning, 35, true},
@@ -528,7 +529,7 @@ std::vector<Finding> RuleEngine::analyze(std::string_view text, const CancelToke
     }
     if (isCancelled(cancel)) return findings;
 
-    // 9. SOURCE_CONFIDENTIAL_MARKER
+    // 9. SOURCE_CONFIDENTIAL_MARKER (Warning keywords)
     if (config_.isRuleEnabled("SOURCE_CONFIDENTIAL_MARKER") && !config_.confidentialMarkers.empty()) {
         const std::string upper = toUpperAscii(text);
         for (const auto& marker : config_.confidentialMarkers) {
@@ -540,10 +541,33 @@ std::vector<Finding> RuleEngine::analyze(std::string_view text, const CancelToke
                 addFinding(
                     "SOURCE_CONFIDENTIAL_MARKER",
                     "confidential_marker",
-                    "Configured confidentiality marker detected",
+                    "Configured warning keyword/marker detected",
                     marker,
                     FindingSeverity::Warning,
                     FindingConfidence::Medium,
+                    score);
+                break;
+            }
+        }
+    }
+    if (isCancelled(cancel)) return findings;
+
+    // 9b. CUSTOM_CRITICAL_KEYWORD (Critical keywords)
+    if (config_.isRuleEnabled("CUSTOM_CRITICAL_KEYWORD") && !config_.criticalKeywords.empty()) {
+        const std::string upper = toUpperAscii(text);
+        for (const auto& kw : config_.criticalKeywords) {
+            if (kw.empty()) continue;
+            const std::string upKw = toUpperAscii(kw);
+            if (upper.find(upKw) != std::string::npos) {
+                const auto effSev = config_.effectiveSeverity("CUSTOM_CRITICAL_KEYWORD", FindingSeverity::Critical);
+                const int score = (effSev == FindingSeverity::Critical) ? 90 : 55;
+                addFinding(
+                    "CUSTOM_CRITICAL_KEYWORD",
+                    "custom_critical_keyword",
+                    "Configured critical keyword detected",
+                    Redactor::redactToken(kw, 2, 2),
+                    FindingSeverity::Critical,
+                    FindingConfidence::High,
                     score);
                 break;
             }

@@ -97,10 +97,10 @@ private:
     QPlainTextEdit* dnsSuffixesEdit_ = nullptr;
     QLabel* internalDomainsLabel_ = nullptr;
     QPlainTextEdit* internalDomainsEdit_ = nullptr;
-    QLabel* confidentialSeverityLabel_ = nullptr;
-    QComboBox* confidentialSeverityCombo_ = nullptr;
     QLabel* confidentialMarkersLabel_ = nullptr;
     QPlainTextEdit* confidentialMarkersEdit_ = nullptr;
+    QLabel* criticalKeywordsLabel_ = nullptr;
+    QPlainTextEdit* criticalKeywordsEdit_ = nullptr;
     QLabel* repoPathsLabel_ = nullptr;
     QPlainTextEdit* repoPathsEdit_ = nullptr;
 

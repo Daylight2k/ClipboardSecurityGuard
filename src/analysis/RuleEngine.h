@@ -31,6 +31,7 @@ struct RuleEngineConfig {
     std::vector<std::string> confidentialMarkers = {
         "CONFIDENTIAL", "INTERNAL ONLY", "DO NOT DISTRIBUTE", "STRICTLY CONFIDENTIAL"
     };
+    std::vector<std::string> criticalKeywords;
     std::vector<std::string> codeRepositoryPaths;
 
     [[nodiscard]] bool isRuleEnabled(const std::string& ruleId, bool defaultVal = true) const {

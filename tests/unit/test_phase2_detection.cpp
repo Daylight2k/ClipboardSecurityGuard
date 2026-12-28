@@ -136,12 +136,18 @@ void testInternalNetworkAndMarkers() {
         CSG_EXPECT(r.level == RiskLevel::Warning);
     }
 
-    // Confidential marker & repo path
+    // Confidential marker (Warning) & custom critical keyword (Critical) & repo path
     {
-        auto f = engine.analyze("INTERNAL ONLY: see C:\\InternalRepos\\CorePayments\\ledger.cpp");
+        cfg.criticalKeywords = {"PROJECT-OMEGA-SECRET"};
+        RuleEngine engineWithCrit(cfg);
+        auto f = engineWithCrit.analyze("INTERNAL ONLY: see C:\\InternalRepos\\CorePayments\\ledger.cpp");
         CSG_EXPECT(hasRule(f, "SOURCE_CONFIDENTIAL_MARKER"));
         CSG_EXPECT(hasRule(f, "CODE_REPOSITORY_PATH"));
         CSG_EXPECT(risk.evaluate(f).level == RiskLevel::Warning);
+
+        auto fCrit = engineWithCrit.analyze("Do not leak PROJECT-OMEGA-SECRET outside");
+        CSG_EXPECT(hasRule(fCrit, "CUSTOM_CRITICAL_KEYWORD"));
+        CSG_EXPECT(risk.evaluate(fCrit).level == RiskLevel::Critical);
     }
 
     // Email & Phone
