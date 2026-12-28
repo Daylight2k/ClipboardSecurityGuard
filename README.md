@@ -1,40 +1,68 @@
-# Clipboard Security Guard (CSG)
+# Clipboard Security Guard
 
-Local-only Windows desktop security utility written in **C++20 + Win32 API + Qt 6** that reduces accidental disclosure of sensitive information through copy/paste into external (non-trusted) applications.
+**Clipboard Security Guard** is a lightweight, local-only Windows desktop utility that helps prevent accidental pasting of sensitive information (passwords, API keys, private keys, internal addresses, confidential text) into untrusted or external applications.
 
-## Architecture & Implemented Phases
+---
 
-- **Phase 0 — Feasibility Spike:** `csg_phase0_spike.exe` + [PHASE0_SPIKE_REPORT.md](docs/PHASE0_SPIKE_REPORT.md).
-- **Phase 1 — Core Foundation:** RAII Win32 wrappers, `ClipboardSnapshotService` with Windows CNG ephemeral-key HMAC-SHA256 + `SecureZeroMemory` scrubbing, latest-wins `AnalysisWorker` with cancellation, defensive redacting `Logger`.
-- **Phase 2 — Local Detection:** `Redactor`, `RuleEngine` (15 deterministic local detectors with placeholder/false-positive filtering), `RiskEngine` (0–100 scoring, Safe / Warning / Critical).
-- **Phase 3 — Policy & SQLite Storage:** `TrustedAppStore` (strict normalized executable path matching, never window title), `PolicyEngine`, SQLite `Database` with schema migrations, `EventRepository` (redacted events only, retention & clear history).
-- **Phase 4 & 5 — Enforcement & Qt 6 UI:** `PasteCoordinator`, `ApprovalToken` (single-use, 30s default TTL, sequence/destination invalidation), `TrayController`, `ConfirmationDialog`, `DashboardWindow`, `HistoryWidget`, `SettingsWindow` (English / Tiếng Việt / 한국어 UI, Windows startup toggle & local test sandbox), custom Windows `.ico` taskbar/executable logo.
-- **Phase 6 — Hardening & Verification:** `packaging/app.manifest` (`asInvoker`, PerMonitorV2 DPI), [SECURITY_MODEL.md](docs/SECURITY_MODEL.md), [THREAT_MODEL.md](docs/THREAT_MODEL.md), [TEST_PLAN.md](docs/TEST_PLAN.md), zero-secret persistence audit & performance tests.
+## Key Features
 
-## Building & Running Tests
+- **100% Local & Private:** All analysis happens directly on your PC. Nothing is ever sent to the internet, cloud services, or external AI. Raw clipboard text is never saved to disk or logs.
+- **Automatic Risk Detection:** Classifies copied text into **Safe**, **Warning**, or **Critical** using built-in detectors for:
+  - Passwords & secret assignments
+  - API keys & Bearer tokens
+  - Cloud credentials (AWS, GitHub, GitLab, Slack, Stripe)
+  - PEM & OpenSSH private keys
+  - Database connection strings with embedded credentials
+  - JSON Web Tokens (JWT)
+  - Internal/private IP addresses, internal hostnames & intranet URLs
+  - Confidential labels & custom keywords
+  - Email addresses & phone numbers
+- **External Application Protection:** Lets you copy freely and paste normally into apps you trust. When you press `Ctrl+V` or `Shift+Insert` with flagged content inside an external (non-trusted) application, a confirmation prompt appears showing the risk level and redacted findings.
+- **One-Time Safe Confirmation:** Each prompt lets you choose:
+  - **Allow this paste once** (valid for 30 seconds by default; automatically invalidated if the clipboard or active window changes)
+  - **Cancel paste** (keeps your clipboard intact without pasting)
+  - **Trust this application…** (adds the destination app by exact executable path so future pastes won't prompt)
+- **System Tray & Dashboard:** Runs quietly in the Windows system tray with live status indicators (`Monitoring`, `Paused`, `Degraded`), daily detection counts, and a redacted event history.
+- **Multi-Language Support:** Switch between **English**, **Tiếng Việt**, and **한국어 (Korean)** directly in Settings.
+- **Built-in Local Test Sandbox:** Test custom keywords and detection rules directly inside Settings without copying real secrets.
 
-From a Visual Studio 2022 x64 Developer Command Prompt:
+---
 
-```powershell
-# Debug build & all 7 automated test suites
-cmake --preset windows-x64-debug
-cmake --build --preset windows-x64-debug
-ctest --preset windows-x64-debug --output-on-failure
+## How to Use
 
-# Release build & all 7 automated test suites
-cmake --preset windows-x64-release
-cmake --build --preset windows-x64-release
-ctest --preset windows-x64-release --output-on-failure
-```
+### 1. Download & Run
+1. Download the latest portable archive (`ClipboardSecurityGuard-vX.Y.Z-win64.zip`) from the [Releases](https://github.com/Daylight2k/ClipboardSecurityGuard/releases) page.
+2. Extract the `.zip` folder anywhere on your PC.
+3. Double-click **`ClipboardSecurityGuard.exe`** to start it in the Windows system tray.
+   - To open the Dashboard immediately on launch, run:
+     ```powershell
+     .\ClipboardSecurityGuard.exe --show-dashboard
+     ```
 
-## Running the Application
+### 2. Using the System Tray & Dashboard
+- **Click or double-click** the shield icon in the system tray to open the **Dashboard**.
+- **Right-click** the tray icon to:
+  - **Open Dashboard**
+  - **Pause / Resume Monitoring**
+  - View the **Recent alert**
+  - Open **Trusted Applications…** or **Settings…**
+  - **Exit**
 
-```powershell
-# Launch in system tray
-.\build\release\ClipboardSecurityGuard.exe
+### 3. Configuring Settings
+Open **Settings & Rules…** from the Dashboard or tray menu:
+- **General & Policy:** Change UI language (`English` / `Tiếng Việt` / `한국어`), enable **Start with Windows**, adjust the confirmation expiry time (default **30 seconds**), and configure Warning/Critical actions.
+- **Trusted Applications:** Add or remove `.exe` programs that you trust to receive sensitive pastes without confirmation.
+- **Detection Rules:** Enable/disable individual rules or adjust their severity (`Warning` / `Critical`).
+- **Internal Domains & Markers:** Add your own internal DNS suffixes, intranet domains, confidential keywords/labels, or internal folder paths (one per line).
+- **History & Retention:** Choose how long redacted event history is kept (`7`, `30`, or `90` days) or click **Clear Event History Now**.
+- **Diagnostics & Test:** Paste sample text into the local test box to preview how your rules classify it.
 
-# Launch and open the Dashboard immediately
-.\build\release\ClipboardSecurityGuard.exe --show-dashboard
-```
+---
 
-> **Note on user-mode limitations:** Best-effort paste interception covers common keyboard shortcuts (`Ctrl+V`, `Shift+Insert`) in standard-user applications. See [SECURITY_MODEL.md](docs/SECURITY_MODEL.md) and [PHASE0_SPIKE_REPORT.md](docs/PHASE0_SPIKE_REPORT.md) for documented limitations (context menus, UIPI/elevated apps, RDP).
+## Known Limitations
+
+Clipboard Security Guard runs as a standard Windows user application (no administrator privileges or kernel driver required):
+
+- **Protected paste shortcuts:** Intercepts common keyboard paste shortcuts (`Ctrl+V` and `Shift+Insert`) in standard-user applications.
+- **Not universally intercepted:** Right-click context menus (`Paste`), application `Edit -> Paste` menus, elevated (Run as Administrator) windows, Remote Desktop (RDP) clipboard redirection, drag-and-drop, and direct programmatic clipboard reads cannot be universally blocked by a standard user-mode utility.
+- If keyboard monitoring cannot be activated, the app switches to a visible **Degraded / Monitor-Only** status instead of claiming pastes are blocked.
