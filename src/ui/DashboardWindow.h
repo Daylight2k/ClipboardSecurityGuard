@@ -39,6 +39,7 @@ private:
     enforcement::PasteCoordinator& coordinator_;
 
     ModeSegmentedSwitch* modeSwitch_ = nullptr;
+    QPushButton* settingsIconBtn_ = nullptr;
     QLabel* statusDetailLabel_ = nullptr;
 
     QLabel* currentRiskTitle_ = nullptr;
@@ -49,11 +50,6 @@ private:
     QLabel* warningTodayValue_ = nullptr;
     QLabel* criticalTodayTitle_ = nullptr;
     QLabel* criticalTodayValue_ = nullptr;
-
-    QPushButton* trustedBtn_ = nullptr;
-    QPushButton* settingsBtn_ = nullptr;
-    QPushButton* testBtn_ = nullptr;
-    QLabel* histLabel_ = nullptr;
 
     HistoryWidget* historyWidget_ = nullptr;
 

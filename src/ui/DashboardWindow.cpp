@@ -5,11 +5,45 @@
 #include <QDateTime>
 #include <QFrame>
 #include <QHBoxLayout>
+#include <QIcon>
+#include <QPainter>
+#include <QPixmap>
 #include <QVBoxLayout>
+
+#include <cmath>
 
 namespace csg::ui {
 
 namespace {
+
+QIcon createSettingsGearIcon() {
+    QPixmap pix(24, 24);
+    pix.fill(Qt::transparent);
+
+    QPainter p(&pix);
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    const QPointF c(12.0, 12.0);
+    p.setPen(QPen(QColor("#374151"), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+
+    // 8 subtle gear teeth
+    constexpr double kPi = 3.14159265358979323846;
+    for (int i = 0; i < 8; ++i) {
+        const double angle = i * (kPi / 4.0);
+        const QPointF p1(c.x() + std::cos(angle) * 6.8, c.y() + std::sin(angle) * 6.8);
+        const QPointF p2(c.x() + std::cos(angle) * 9.5, c.y() + std::sin(angle) * 9.5);
+        p.drawLine(p1, p2);
+    }
+
+    // Outer ring and inner hole
+    p.setBrush(QColor("#ffffff"));
+    p.drawEllipse(c, 6.4, 6.4);
+    p.setBrush(Qt::NoBrush);
+    p.drawEllipse(c, 2.7, 2.7);
+
+    return QIcon(pix);
+}
 
 QFrame* makeMetricCard(QLabel*& titleOut, QLabel*& valueOut, QWidget* parent) {
     auto* card = new QFrame(parent);
@@ -40,18 +74,29 @@ DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWi
     root->setContentsMargins(20, 18, 20, 18);
     root->setSpacing(14);
 
-    // Top status card with unified 3-state sliding pill switch (Off / Paste / Copy)
+    // Top status card: [Settings gear icon] [3-state sliding pill switch] [Status description]
     auto* statusCard = new QFrame(central);
     statusCard->setObjectName("CardFrame");
     auto* headerRow = new QHBoxLayout(statusCard);
-    headerRow->setContentsMargins(16, 12, 16, 12);
-    headerRow->setSpacing(14);
+    headerRow->setContentsMargins(14, 12, 16, 12);
+    headerRow->setSpacing(12);
+
+    settingsIconBtn_ = new QPushButton(statusCard);
+    settingsIconBtn_->setIcon(createSettingsGearIcon());
+    settingsIconBtn_->setIconSize(QSize(20, 20));
+    settingsIconBtn_->setFixedSize(38, 38);
+    settingsIconBtn_->setCursor(Qt::PointingHandCursor);
+    settingsIconBtn_->setStyleSheet(
+        "QPushButton { background-color: #f3f4f6; border: 1px solid #dce1e8; border-radius: 19px; padding: 0px; }"
+        "QPushButton:hover { background-color: #e5e9f0; border-color: #bfc7d4; }"
+        "QPushButton:pressed { background-color: #dce2ec; }");
 
     modeSwitch_ = new ModeSegmentedSwitch(statusCard);
     statusDetailLabel_ = new QLabel("", statusCard);
     statusDetailLabel_->setWordWrap(true);
     statusDetailLabel_->setStyleSheet("color: #1f2937; font-size: 13px; border: none; background: transparent;");
 
+    headerRow->addWidget(settingsIconBtn_);
     headerRow->addWidget(modeSwitch_);
     headerRow->addWidget(statusDetailLabel_, 1);
     root->addWidget(statusCard);
@@ -65,29 +110,14 @@ DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWi
     cardsRow->addWidget(makeMetricCard(criticalTodayTitle_, criticalTodayValue_, central), 1);
     root->addLayout(cardsRow);
 
-    // Action buttons row
-    auto* actionsRow = new QHBoxLayout();
-    actionsRow->setSpacing(10);
-    trustedBtn_ = new QPushButton("", central);
-    settingsBtn_ = new QPushButton("", central);
-    testBtn_ = new QPushButton("", central);
-    actionsRow->addWidget(trustedBtn_);
-    actionsRow->addWidget(settingsBtn_);
-    actionsRow->addWidget(testBtn_);
-    actionsRow->addStretch();
-    root->addLayout(actionsRow);
-
     // Redacted event history (includes header row + filter + table)
-    histLabel_ = nullptr;
     historyWidget_ = new HistoryWidget(coordinator_.eventRepository(), central);
     root->addWidget(historyWidget_, 1);
 
     setCentralWidget(central);
 
+    connect(settingsIconBtn_, &QPushButton::clicked, this, &DashboardWindow::openSettingsRequested);
     connect(modeSwitch_, &ModeSegmentedSwitch::indexClicked, this, &DashboardWindow::guardSwitchSelected);
-    connect(trustedBtn_, &QPushButton::clicked, this, &DashboardWindow::openTrustedAppsRequested);
-    connect(settingsBtn_, &QPushButton::clicked, this, &DashboardWindow::openSettingsRequested);
-    connect(testBtn_, &QPushButton::clicked, this, &DashboardWindow::openDiagnosticsRequested);
     connect(historyWidget_, &HistoryWidget::historyCleared, this, &DashboardWindow::refreshMetricsAndHistory);
 
     lastStatus_ = coordinator_.status();
@@ -100,14 +130,13 @@ DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWi
 
 void DashboardWindow::retranslateUi() {
     setWindowTitle(I18n::tr("dash.title"));
+    settingsIconBtn_->setToolTip(I18n::tr("tray.settings"));
+    settingsIconBtn_->setAccessibleName(I18n::tr("tray.settings"));
     modeSwitch_->setLabels(I18n::tr("switch.off"), I18n::tr("switch.paste"), I18n::tr("switch.copy"));
     currentRiskTitle_->setText(I18n::tr("dash.card_risk"));
     lastAnalyzedTitle_->setText(I18n::tr("dash.card_last_analysis"));
     warningTodayTitle_->setText(I18n::tr("dash.card_warnings"));
     criticalTodayTitle_->setText(I18n::tr("dash.card_critical"));
-    trustedBtn_->setText(I18n::tr("dash.btn_trusted"));
-    settingsBtn_->setText(I18n::tr("dash.btn_settings"));
-    testBtn_->setText(I18n::tr("dash.btn_diag"));
 
     historyWidget_->retranslateUi();
     updateStatus(lastStatus_, lastDetail_);
