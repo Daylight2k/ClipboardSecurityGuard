@@ -19,7 +19,7 @@
 
 namespace csg::ui {
 
-class SettingsWindow : public QDialog {
+class SettingsWindow : public QWidget {
     Q_OBJECT
 
 public:
@@ -27,12 +27,13 @@ public:
         enforcement::PasteCoordinator& coordinator,
         QWidget* parent = nullptr);
 
-    void openTab(int index);
+    void selectTab(int index);
     void reloadFromCoordinator();
     void retranslateUi();
 
 signals:
     void languageChanged();
+    void closeRequested();
 
 private slots:
     void onSaveClicked();
@@ -56,6 +57,8 @@ private:
 
     enforcement::PasteCoordinator& coordinator_;
 
+    QPushButton* backBtn_ = nullptr;
+    QLabel* pageTitleLabel_ = nullptr;
     QScrollArea* tabScroll_ = nullptr;
     QWidget* tabBarHost_ = nullptr;
     QButtonGroup* tabButtonsGroup_ = nullptr;

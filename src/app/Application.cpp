@@ -31,11 +31,9 @@ bool Application::start(bool showDashboardOnLaunch) {
     coordinator_ = std::make_unique<enforcement::PasteCoordinator>(database_);
     tray_ = std::make_unique<ui::TrayController>();
     dashboard_ = std::make_unique<ui::DashboardWindow>(*coordinator_);
-    settings_ = std::make_unique<ui::SettingsWindow>(*coordinator_, dashboard_.get());
 
-    connect(settings_.get(), &ui::SettingsWindow::languageChanged, this, [this]() {
+    connect(dashboard_.get(), &ui::DashboardWindow::languageChanged, this, [this]() {
         tray_->retranslateUi();
-        dashboard_->retranslateUi();
     });
 
     connect(coordinator_.get(), &enforcement::PasteCoordinator::statusChanged,
@@ -56,17 +54,23 @@ bool Application::start(bool showDashboardOnLaunch) {
             this, &Application::onMonitorOnlyAlert);
 
     connect(tray_.get(), &ui::TrayController::openDashboardRequested, this, [this]() {
-        dashboard_->refreshMetricsAndHistory();
+        dashboard_->showDashboardPage();
         dashboard_->show();
         dashboard_->raise();
         dashboard_->activateWindow();
     });
     connect(tray_.get(), &ui::TrayController::toggleMonitoringRequested, this, &Application::onToggleMonitoring);
     connect(tray_.get(), &ui::TrayController::openTrustedAppsRequested, this, [this]() {
-        settings_->openTab(1);
+        dashboard_->showSettingsPage(1);
+        dashboard_->show();
+        dashboard_->raise();
+        dashboard_->activateWindow();
     });
     connect(tray_.get(), &ui::TrayController::openSettingsRequested, this, [this]() {
-        settings_->openTab(0);
+        dashboard_->showSettingsPage(0);
+        dashboard_->show();
+        dashboard_->raise();
+        dashboard_->activateWindow();
     });
     connect(tray_.get(), &ui::TrayController::exitRequested, this, [this]() {
         shutdown();
@@ -98,15 +102,6 @@ bool Application::start(bool showDashboardOnLaunch) {
                 ui::I18n::tr("mode.copy_notice_body").arg(maxMb));
         }
     });
-    connect(dashboard_.get(), &ui::DashboardWindow::openTrustedAppsRequested, this, [this]() {
-        settings_->openTab(1);
-    });
-    connect(dashboard_.get(), &ui::DashboardWindow::openSettingsRequested, this, [this]() {
-        settings_->openTab(0);
-    });
-    connect(dashboard_.get(), &ui::DashboardWindow::openDiagnosticsRequested, this, [this]() {
-        settings_->openTab(5);
-    });
 
     coordinator_->initialize(true);
     tray_->show();
@@ -124,7 +119,6 @@ void Application::shutdown() {
     if (coordinator_) {
         coordinator_->shutdown();
     }
-    settings_.reset();
     dashboard_.reset();
     tray_.reset();
     coordinator_.reset();

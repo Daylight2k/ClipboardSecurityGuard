@@ -276,6 +276,8 @@ const std::unordered_map<std::string_view, Entry>& table() {
 
         // Settings Window
         {"settings.title", {"Clipboard Security Guard — Settings", "Clipboard Security Guard — Cài đặt", "Clipboard Security Guard — 설정"}},
+        {"settings.header", {"Settings", "Cài đặt", "설정"}},
+        {"settings.back_btn", {"Back to Dashboard", "Quay lại Bảng điều khiển", "대시보드로 돌아가기"}},
         {"settings.tab_general", {"General && Policy", "Chung && Chính sách", "일반 및 정책"}},
         {"settings.tab_trusted", {"Trusted Apps", "Ứng dụng tin cậy", "신뢰할 수 있는 앱"}},
         {"settings.tab_rules", {"Detection Rules", "Quy tắc phát hiện", "감지 규칙"}},

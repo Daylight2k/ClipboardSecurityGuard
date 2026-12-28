@@ -432,14 +432,17 @@ void PasteCoordinator::handleAnalysisCompleted(ClipboardSnapshot&& snapshot) {
                 return;
             }
 
-            // CopyGuard: cannot block oversized or non-text payloads; never clear them.
-            if (snap.readStatus == ClipboardReadStatus::TooLarge ||
-                snap.readStatus == ClipboardReadStatus::UnsupportedFormatOnly) {
+            // CopyGuard: silently skip non-text (images/files) to avoid notification spam;
+            // only notify on oversized text that exceeds the configured MB limit.
+            if (snap.readStatus == ClipboardReadStatus::UnsupportedFormatOnly) {
                 ClipboardSnapshotService::secureErase(qText);
-                const QString bodyKey = (snap.readStatus == ClipboardReadStatus::TooLarge)
-                    ? QStringLiteral("notif.copy_skipped_too_large")
-                    : QStringLiteral("notif.copy_skipped_nontext");
-                emit monitorOnlyAlert(QStringLiteral("notif.copy_skipped_title"), bodyKey);
+                return;
+            }
+            if (snap.readStatus == ClipboardReadStatus::TooLarge) {
+                ClipboardSnapshotService::secureErase(qText);
+                emit monitorOnlyAlert(
+                    QStringLiteral("notif.copy_skipped_title"),
+                    QStringLiteral("notif.copy_skipped_too_large"));
                 return;
             }
 

@@ -76,13 +76,24 @@ QString vectorToLines(const std::vector<std::string>& items) {
 } // namespace
 
 SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidget* parent)
-    : QDialog(parent), coordinator_(coordinator) {
-    setWindowIcon(I18n::createAppIcon());
-    resize(920, 620);
-
+    : QWidget(parent), coordinator_(coordinator) {
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(18, 14, 18, 16);
+    root->setContentsMargins(20, 16, 20, 16);
     root->setSpacing(10);
+
+    // Inline top bar: [← Back to Dashboard]  Settings
+    auto* topBar = new QHBoxLayout();
+    topBar->setSpacing(12);
+    backBtn_ = new QPushButton(this);
+    backBtn_->setCursor(Qt::PointingHandCursor);
+    pageTitleLabel_ = new QLabel(this);
+    pageTitleLabel_->setStyleSheet("font-size: 16px; font-weight: 700; color: #111827;");
+    topBar->addWidget(backBtn_);
+    topBar->addWidget(pageTitleLabel_);
+    topBar->addStretch();
+    root->addLayout(topBar);
+
+    connect(backBtn_, &QPushButton::clicked, this, &SettingsWindow::closeRequested);
 
     // Horizontally scrollable flat tab bar (zero < > scroller buttons)
     tabScroll_ = new QScrollArea(this);
@@ -129,7 +140,7 @@ SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidg
 
     buttonBox_ = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
     connect(buttonBox_, &QDialogButtonBox::accepted, this, &SettingsWindow::onSaveClicked);
-    connect(buttonBox_, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(buttonBox_, &QDialogButtonBox::rejected, this, &SettingsWindow::closeRequested);
     root->addWidget(buttonBox_);
 
     retranslateUi();
@@ -155,15 +166,12 @@ void SettingsWindow::addTabPage(QWidget* page) {
     });
 }
 
-void SettingsWindow::openTab(int index) {
+void SettingsWindow::selectTab(int index) {
     if (index >= 0 && index < static_cast<int>(tabButtons_.size())) {
         tabButtons_[static_cast<std::size_t>(index)]->setChecked(true);
         pagesStack_->setCurrentIndex(index);
     }
     reloadFromCoordinator();
-    show();
-    raise();
-    activateWindow();
 }
 
 void SettingsWindow::buildGeneralTab() {
@@ -393,7 +401,8 @@ void SettingsWindow::buildDiagnosticsTab() {
 }
 
 void SettingsWindow::retranslateUi() {
-    setWindowTitle(I18n::tr("settings.title"));
+    backBtn_->setText(QString::fromUtf8("\xE2\x86\x90 ") + I18n::tr("settings.back_btn"));
+    pageTitleLabel_->setText(I18n::tr("settings.header"));
 
     if (tabButtons_.size() >= 6) {
         tabButtons_[0]->setText(I18n::tr("settings.tab_general"));
@@ -727,7 +736,7 @@ void SettingsWindow::onSaveClicked() {
                 I18n::tr("mode.copy_notice_title"),
                 I18n::tr("mode.copy_notice_body").arg(maxMb));
         }
-        accept();
+        emit closeRequested();
     } else {
         QMessageBox::critical(this, I18n::tr("status.error"), I18n::tr("settings.save_failed"));
     }

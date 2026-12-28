@@ -36,7 +36,6 @@ private:
     std::unique_ptr<enforcement::PasteCoordinator> coordinator_;
     std::unique_ptr<ui::TrayController> tray_;
     std::unique_ptr<ui::DashboardWindow> dashboard_;
-    std::unique_ptr<ui::SettingsWindow> settings_;
     QPointer<ui::ConfirmationDialog> activeDialog_;
 };
 

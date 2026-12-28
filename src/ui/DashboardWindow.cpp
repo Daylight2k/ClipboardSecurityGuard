@@ -78,15 +78,17 @@ QFrame* makeMetricCard(QLabel*& titleOut, QLabel*& valueOut, QWidget* parent) {
 DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWidget* parent)
     : QMainWindow(parent), coordinator_(coordinator) {
     setWindowIcon(I18n::createAppIcon());
-    resize(960, 620);
+    resize(980, 640);
 
-    auto* central = new QWidget(this);
-    auto* root = new QVBoxLayout(central);
+    mainStack_ = new QStackedWidget(this);
+
+    auto* dashboardPage = new QWidget(mainStack_);
+    auto* root = new QVBoxLayout(dashboardPage);
     root->setContentsMargins(20, 18, 20, 18);
     root->setSpacing(14);
 
     // Top status card: [Settings gear icon] [3-state sliding pill switch] [Status description]
-    auto* statusCard = new QFrame(central);
+    auto* statusCard = new QFrame(dashboardPage);
     statusCard->setObjectName("CardFrame");
     auto* headerRow = new QHBoxLayout(statusCard);
     headerRow->setContentsMargins(14, 12, 16, 12);
@@ -115,19 +117,30 @@ DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWi
     // 4 equal-width metric cards
     auto* cardsRow = new QHBoxLayout();
     cardsRow->setSpacing(12);
-    cardsRow->addWidget(makeMetricCard(currentRiskTitle_, currentRiskValue_, central), 1);
-    cardsRow->addWidget(makeMetricCard(lastAnalyzedTitle_, lastAnalyzedValue_, central), 1);
-    cardsRow->addWidget(makeMetricCard(warningTodayTitle_, warningTodayValue_, central), 1);
-    cardsRow->addWidget(makeMetricCard(criticalTodayTitle_, criticalTodayValue_, central), 1);
+    cardsRow->addWidget(makeMetricCard(currentRiskTitle_, currentRiskValue_, dashboardPage), 1);
+    cardsRow->addWidget(makeMetricCard(lastAnalyzedTitle_, lastAnalyzedValue_, dashboardPage), 1);
+    cardsRow->addWidget(makeMetricCard(warningTodayTitle_, warningTodayValue_, dashboardPage), 1);
+    cardsRow->addWidget(makeMetricCard(criticalTodayTitle_, criticalTodayValue_, dashboardPage), 1);
     root->addLayout(cardsRow);
 
     // Redacted event history (includes header row + filter + table)
-    historyWidget_ = new HistoryWidget(coordinator_.eventRepository(), central);
+    historyWidget_ = new HistoryWidget(coordinator_.eventRepository(), dashboardPage);
     root->addWidget(historyWidget_, 1);
 
-    setCentralWidget(central);
+    // Embedded Settings page inside the same window (zero pop-up windows!)
+    settingsPage_ = new SettingsWindow(coordinator_, mainStack_);
 
-    connect(settingsIconBtn_, &QPushButton::clicked, this, &DashboardWindow::openSettingsRequested);
+    mainStack_->addWidget(dashboardPage);
+    mainStack_->addWidget(settingsPage_);
+    mainStack_->setCurrentIndex(0);
+    setCentralWidget(mainStack_);
+
+    connect(settingsIconBtn_, &QPushButton::clicked, this, [this]() { showSettingsPage(0); });
+    connect(settingsPage_, &SettingsWindow::closeRequested, this, &DashboardWindow::showDashboardPage);
+    connect(settingsPage_, &SettingsWindow::languageChanged, this, [this]() {
+        retranslateUi();
+        emit languageChanged();
+    });
     connect(modeSwitch_, &ModeSegmentedSwitch::indexClicked, this, &DashboardWindow::guardSwitchSelected);
     connect(historyWidget_, &HistoryWidget::historyCleared, this, &DashboardWindow::refreshMetricsAndHistory);
 
@@ -137,6 +150,16 @@ DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWi
 
     retranslateUi();
     refreshMetricsAndHistory();
+}
+
+void DashboardWindow::showDashboardPage() {
+    refreshMetricsAndHistory();
+    mainStack_->setCurrentIndex(0);
+}
+
+void DashboardWindow::showSettingsPage(int tabIndex) {
+    settingsPage_->selectTab(tabIndex);
+    mainStack_->setCurrentIndex(1);
 }
 
 void DashboardWindow::retranslateUi() {
@@ -150,6 +173,9 @@ void DashboardWindow::retranslateUi() {
     criticalTodayTitle_->setText(I18n::tr("dash.card_critical"));
 
     historyWidget_->retranslateUi();
+    if (settingsPage_) {
+        settingsPage_->retranslateUi();
+    }
     updateStatus(lastStatus_, lastDetail_);
     updateSnapshot(lastSnapshot_);
 }
