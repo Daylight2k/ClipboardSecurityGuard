@@ -60,6 +60,9 @@ const std::unordered_map<std::string_view, Entry>& table() {
         {"mode.label", {"Mode:", "Chế độ:", "모드:"}},
         {"mode.paste", {"Paste Guard", "Chặn dán (Paste)", "붙여넣기 차단"}},
         {"mode.copy", {"Copy Guard", "Chặn copy (Copy)", "복사 차단"}},
+        {"switch.off", {"Off", "Tắt", "끄기"}},
+        {"switch.paste", {"Paste", "Chặn dán", "붙여넣기"}},
+        {"switch.copy", {"Copy", "Chặn copy", "복사 차단"}},
         {"mode.copy_notice_title", {
             "Copy Guard Mode Enabled",
             "Đã bật chế độ Chặn copy",

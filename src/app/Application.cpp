@@ -73,12 +73,24 @@ bool Application::start(bool showDashboardOnLaunch) {
         QApplication::quit();
     });
 
-    connect(dashboard_.get(), &ui::DashboardWindow::toggleMonitoringRequested, this, &Application::onToggleMonitoring);
-    connect(dashboard_.get(), &ui::DashboardWindow::protectionModeSelected, this, [this](policy::ProtectionMode mode) {
+    connect(dashboard_.get(), &ui::DashboardWindow::guardSwitchSelected, this, [this](int stateIndex) {
         if (!coordinator_) return;
-        const auto prev = coordinator_->protectionMode();
-        coordinator_->setProtectionMode(mode);
-        if (prev != policy::ProtectionMode::CopyGuard && mode == policy::ProtectionMode::CopyGuard) {
+        if (stateIndex == 0) {
+            coordinator_->pauseMonitoring();
+            return;
+        }
+        const auto targetMode = (stateIndex == 2)
+            ? policy::ProtectionMode::CopyGuard
+            : policy::ProtectionMode::PasteGuard;
+        const auto prevMode = coordinator_->protectionMode();
+        const bool wasMonitoring = coordinator_->isMonitoring();
+
+        coordinator_->setProtectionMode(targetMode);
+        if (!wasMonitoring) {
+            coordinator_->startMonitoring(true);
+        }
+        if (targetMode == policy::ProtectionMode::CopyGuard &&
+            (prevMode != policy::ProtectionMode::CopyGuard || !wasMonitoring)) {
             const int maxMb = std::max(1, static_cast<int>(coordinator_->settings().maxTextBytes / (1024 * 1024)));
             QMessageBox::information(
                 dashboard_.get(),

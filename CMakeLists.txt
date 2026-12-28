@@ -141,6 +141,8 @@ add_executable(ClipboardSecurityGuard WIN32
     src/ui/SettingsWindow.cpp
     src/ui/DashboardWindow.h
     src/ui/DashboardWindow.cpp
+    src/ui/ModeSegmentedSwitch.h
+    src/ui/ModeSegmentedSwitch.cpp
     packaging/app.manifest
     packaging/app.rc
 )

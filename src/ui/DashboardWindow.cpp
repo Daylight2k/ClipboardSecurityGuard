@@ -40,32 +40,20 @@ DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWi
     root->setContentsMargins(20, 18, 20, 18);
     root->setSpacing(14);
 
-    // Top status card
+    // Top status card with unified 3-state sliding pill switch (Off / Paste / Copy)
     auto* statusCard = new QFrame(central);
     statusCard->setObjectName("CardFrame");
     auto* headerRow = new QHBoxLayout(statusCard);
     headerRow->setContentsMargins(16, 12, 16, 12);
-    headerRow->setSpacing(12);
+    headerRow->setSpacing(14);
 
-    statusBadge_ = new QLabel("", statusCard);
+    modeSwitch_ = new ModeSegmentedSwitch(statusCard);
     statusDetailLabel_ = new QLabel("", statusCard);
     statusDetailLabel_->setWordWrap(true);
     statusDetailLabel_->setStyleSheet("color: #1f2937; font-size: 13px; border: none; background: transparent;");
 
-    modeLabel_ = new QLabel("", statusCard);
-    modeLabel_->setStyleSheet("color: #4b5563; font-size: 12px; font-weight: 600; border: none; background: transparent;");
-    modeCombo_ = new QComboBox(statusCard);
-    modeCombo_->addItem("", static_cast<int>(policy::ProtectionMode::PasteGuard));
-    modeCombo_->addItem("", static_cast<int>(policy::ProtectionMode::CopyGuard));
-    modeCombo_->setMinimumWidth(155);
-    modeCombo_->setFixedHeight(32);
-
-    toggleBtn_ = new QPushButton("", statusCard);
-    headerRow->addWidget(statusBadge_);
+    headerRow->addWidget(modeSwitch_);
     headerRow->addWidget(statusDetailLabel_, 1);
-    headerRow->addWidget(modeLabel_);
-    headerRow->addWidget(modeCombo_);
-    headerRow->addWidget(toggleBtn_);
     root->addWidget(statusCard);
 
     // 4 equal-width metric cards
@@ -96,11 +84,7 @@ DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWi
 
     setCentralWidget(central);
 
-    connect(toggleBtn_, &QPushButton::clicked, this, &DashboardWindow::toggleMonitoringRequested);
-    connect(modeCombo_, &QComboBox::activated, this, [this](int idx) {
-        const auto mode = static_cast<policy::ProtectionMode>(modeCombo_->itemData(idx).toInt());
-        emit protectionModeSelected(mode);
-    });
+    connect(modeSwitch_, &ModeSegmentedSwitch::indexClicked, this, &DashboardWindow::guardSwitchSelected);
     connect(trustedBtn_, &QPushButton::clicked, this, &DashboardWindow::openTrustedAppsRequested);
     connect(settingsBtn_, &QPushButton::clicked, this, &DashboardWindow::openSettingsRequested);
     connect(testBtn_, &QPushButton::clicked, this, &DashboardWindow::openDiagnosticsRequested);
@@ -116,10 +100,7 @@ DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWi
 
 void DashboardWindow::retranslateUi() {
     setWindowTitle(I18n::tr("dash.title"));
-    modeLabel_->setText(I18n::tr("mode.label"));
-    modeCombo_->setItemText(0, I18n::tr("mode.paste"));
-    modeCombo_->setItemText(1, I18n::tr("mode.copy"));
-    updateProtectionMode(coordinator_.protectionMode());
+    modeSwitch_->setLabels(I18n::tr("switch.off"), I18n::tr("switch.paste"), I18n::tr("switch.copy"));
     currentRiskTitle_->setText(I18n::tr("dash.card_risk"));
     lastAnalyzedTitle_->setText(I18n::tr("dash.card_last_analysis"));
     warningTodayTitle_->setText(I18n::tr("dash.card_warnings"));
@@ -133,13 +114,7 @@ void DashboardWindow::retranslateUi() {
     updateSnapshot(lastSnapshot_);
 }
 
-void DashboardWindow::updateProtectionMode(policy::ProtectionMode mode) {
-    const int idx = (mode == policy::ProtectionMode::CopyGuard) ? 1 : 0;
-    if (modeCombo_->currentIndex() != idx) {
-        modeCombo_->blockSignals(true);
-        modeCombo_->setCurrentIndex(idx);
-        modeCombo_->blockSignals(false);
-    }
+void DashboardWindow::updateProtectionMode(policy::ProtectionMode) {
     updateStatus(lastStatus_, lastDetail_);
 }
 
@@ -148,34 +123,24 @@ void DashboardWindow::updateStatus(enforcement::GuardStatus status, const QStrin
     lastDetail_ = detail;
 
     const bool isCopyMode = (coordinator_.protectionMode() == policy::ProtectionMode::CopyGuard);
-    const QString pillBase = "color: #ffffff; font-size: 11px; font-weight: 700; "
-                             "padding: 5px 14px; border-radius: 13px; border: none;";
     switch (status) {
         case enforcement::GuardStatus::Monitoring:
-            statusBadge_->setText(I18n::tr("status.monitoring"));
-            statusBadge_->setStyleSheet("background-color: #22a559; " + pillBase);
+            modeSwitch_->setCurrentIndex(isCopyMode ? 2 : 1, true);
             statusDetailLabel_->setText(
                 isCopyMode ? I18n::tr("status.detail_monitoring_copy")
                            : I18n::tr("status.detail_monitoring_paste"));
-            toggleBtn_->setText(QString::fromUtf8("\xE2\x8F\xB8 ") + I18n::tr("dash.pause_btn"));
             break;
         case enforcement::GuardStatus::Degraded:
-            statusBadge_->setText(I18n::tr("status.degraded"));
-            statusBadge_->setStyleSheet("background-color: #d97706; " + pillBase);
+            modeSwitch_->setCurrentIndex(isCopyMode ? 2 : 1, true);
             statusDetailLabel_->setText(I18n::tr("status.detail_degraded"));
-            toggleBtn_->setText(QString::fromUtf8("\xE2\x8F\xB8 ") + I18n::tr("dash.pause_btn"));
             break;
         case enforcement::GuardStatus::Paused:
-            statusBadge_->setText(I18n::tr("status.paused"));
-            statusBadge_->setStyleSheet("background-color: #6b7280; " + pillBase);
+            modeSwitch_->setCurrentIndex(0, true);
             statusDetailLabel_->setText(I18n::tr("status.detail_paused"));
-            toggleBtn_->setText(QString::fromUtf8("\xE2\x96\xB6 ") + I18n::tr("dash.resume_btn"));
             break;
         case enforcement::GuardStatus::Error:
-            statusBadge_->setText(I18n::tr("status.error"));
-            statusBadge_->setStyleSheet("background-color: #c62828; " + pillBase);
+            modeSwitch_->setCurrentIndex(0, true);
             statusDetailLabel_->setText(I18n::tr("status.detail_error"));
-            toggleBtn_->setText(I18n::tr("dash.retry_btn"));
             break;
     }
 }

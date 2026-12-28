@@ -2,9 +2,9 @@
 
 #include "enforcement/PasteCoordinator.h"
 #include "ui/HistoryWidget.h"
+#include "ui/ModeSegmentedSwitch.h"
 
 #include <QCloseEvent>
-#include <QComboBox>
 #include <QLabel>
 #include <QMainWindow>
 #include <QPushButton>
@@ -27,8 +27,7 @@ public slots:
     void retranslateUi();
 
 signals:
-    void toggleMonitoringRequested();
-    void protectionModeSelected(csg::policy::ProtectionMode mode);
+    void guardSwitchSelected(int stateIndex); // 0 = Off, 1 = Paste, 2 = Copy
     void openTrustedAppsRequested();
     void openSettingsRequested();
     void openDiagnosticsRequested();
@@ -39,11 +38,8 @@ protected:
 private:
     enforcement::PasteCoordinator& coordinator_;
 
-    QLabel* statusBadge_ = nullptr;
+    ModeSegmentedSwitch* modeSwitch_ = nullptr;
     QLabel* statusDetailLabel_ = nullptr;
-    QLabel* modeLabel_ = nullptr;
-    QComboBox* modeCombo_ = nullptr;
-    QPushButton* toggleBtn_ = nullptr;
 
     QLabel* currentRiskTitle_ = nullptr;
     QLabel* currentRiskValue_ = nullptr;
