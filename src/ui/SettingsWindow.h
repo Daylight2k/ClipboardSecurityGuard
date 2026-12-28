@@ -59,6 +59,7 @@ private:
 
     QPushButton* backBtn_ = nullptr;
     QScrollArea* tabScroll_ = nullptr;
+    QObject* tabDragFilter_ = nullptr;
     QWidget* tabBarHost_ = nullptr;
     QButtonGroup* tabButtonsGroup_ = nullptr;
     std::vector<QPushButton*> tabButtons_;

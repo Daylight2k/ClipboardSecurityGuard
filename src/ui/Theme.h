@@ -124,31 +124,30 @@ QPushButton#PrimaryButton:pressed {
     background-color: #004c8f;
 }
 
-/* Scrollable flat tab buttons (no clunky < > scroller buttons) */
+/* Seamless pill-track tab strip (matches Dashboard segmented switch; drag-to-scroll) */
 QScrollArea#TabStripScroll {
-    background: transparent;
-    border: none;
+    background-color: #eef1f5;
+    border: 1px solid #dce1e8;
+    border-radius: 19px;
+    padding: 0px;
 }
 QPushButton#NavTabButton {
     background-color: transparent;
     color: #4b5563;
     border: none;
-    border-bottom: 2px solid transparent;
-    border-radius: 0px;
-    padding: 8px 16px;
+    border-radius: 16px;
+    padding: 6px 16px;
+    min-height: 20px;
     font-weight: 600;
 }
-QPushButton#NavTabButton:hover {
+QPushButton#NavTabButton:hover:!checked {
     color: #111827;
-    background-color: #e9ecf0;
-    border-top-left-radius: 6px;
-    border-top-right-radius: 6px;
+    background-color: #e2e7ee;
 }
 QPushButton#NavTabButton:checked {
-    color: #0067c0;
-    border-bottom: 2px solid #0067c0;
+    color: #ffffff;
+    background-color: #0067c0;
     font-weight: 600;
-    background-color: transparent;
 }
 
 QComboBox, QSpinBox, QLineEdit, QPlainTextEdit {

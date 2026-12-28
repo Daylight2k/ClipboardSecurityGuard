@@ -16,9 +16,17 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QMessageBox>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPixmap>
+#include <QScrollBar>
 #include <QSettings>
 #include <QVBoxLayout>
+#include <QWheelEvent>
+
+#include <cmath>
 
 namespace csg::ui {
 
@@ -37,6 +45,93 @@ protected:
         return QObject::eventFilter(obj, event);
     }
 };
+
+// Enables click-and-drag horizontal scrolling (and wheel horizontal scrolling) on the pill tab strip.
+class HorizontalDragScrollFilter : public QObject {
+public:
+    explicit HorizontalDragScrollFilter(QScrollArea* scrollArea)
+        : QObject(scrollArea), scrollArea_(scrollArea) {}
+
+protected:
+    bool eventFilter(QObject* obj, QEvent* event) override {
+        if (!scrollArea_ || !event) {
+            return QObject::eventFilter(obj, event);
+        }
+        switch (event->type()) {
+            case QEvent::MouseButtonPress: {
+                auto* me = static_cast<QMouseEvent*>(event);
+                if (me->button() == Qt::LeftButton) {
+                    pressed_ = true;
+                    dragging_ = false;
+                    pressGlobalX_ = me->globalPosition().x();
+                    startScrollVal_ = scrollArea_->horizontalScrollBar()->value();
+                }
+                break;
+            }
+            case QEvent::MouseMove: {
+                if (pressed_) {
+                    auto* me = static_cast<QMouseEvent*>(event);
+                    const qreal dx = me->globalPosition().x() - pressGlobalX_;
+                    if (!dragging_ && std::abs(dx) > 5.0) {
+                        dragging_ = true;
+                        scrollArea_->viewport()->setCursor(Qt::ClosedHandCursor);
+                    }
+                    if (dragging_) {
+                        scrollArea_->horizontalScrollBar()->setValue(startScrollVal_ - static_cast<int>(dx));
+                        return true;
+                    }
+                }
+                break;
+            }
+            case QEvent::MouseButtonRelease: {
+                if (pressed_) {
+                    const bool wasDragging = dragging_;
+                    pressed_ = false;
+                    dragging_ = false;
+                    scrollArea_->viewport()->unsetCursor();
+                    if (wasDragging) {
+                        return true; // Consume release so drag does not trigger a tab click.
+                    }
+                }
+                break;
+            }
+            case QEvent::Wheel: {
+                auto* we = static_cast<QWheelEvent*>(event);
+                const int delta = we->angleDelta().x() != 0 ? we->angleDelta().x() : we->angleDelta().y();
+                auto* bar = scrollArea_->horizontalScrollBar();
+                bar->setValue(bar->value() - delta / 2);
+                return true;
+            }
+            default:
+                break;
+        }
+        return QObject::eventFilter(obj, event);
+    }
+
+private:
+    QScrollArea* scrollArea_ = nullptr;
+    bool pressed_ = false;
+    bool dragging_ = false;
+    qreal pressGlobalX_ = 0.0;
+    int startScrollVal_ = 0;
+};
+
+QIcon createBackArrowIcon() {
+    constexpr int kSize = 48;
+    QPixmap pix(kSize, kSize);
+    pix.fill(Qt::transparent);
+
+    QPainter p(&pix);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(QPen(QColor("#374151"), 3.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+
+    // Crisp left arrow (<-)
+    p.drawLine(QPointF(34.0, 24.0), QPointF(14.0, 24.0));
+    p.drawLine(QPointF(22.5, 15.0), QPointF(13.5, 24.0));
+    p.drawLine(QPointF(22.5, 33.0), QPointF(13.5, 24.0));
+
+    return QIcon(pix);
+}
 
 QWidget* makeShortNumberRow(QSpinBox* spin, QLabel*& unitOut, QWidget* parent) {
     auto* wrap = new QWidget(parent);
@@ -90,30 +185,35 @@ SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidg
     topBar->setSpacing(12);
 
     backBtn_ = new QPushButton(topCard);
-    backBtn_->setFixedHeight(38);
+    backBtn_->setIcon(createBackArrowIcon());
+    backBtn_->setIconSize(QSize(20, 20));
+    backBtn_->setFixedSize(38, 38);
     backBtn_->setCursor(Qt::PointingHandCursor);
     backBtn_->setStyleSheet(
-        "QPushButton { background-color: #f3f4f6; color: #1f2937; border: 1px solid #dce1e8; "
-        "border-radius: 19px; padding: 0px 16px; font-size: 13px; font-weight: 600; }"
+        "QPushButton { background-color: #f3f4f6; border: 1px solid #dce1e8; border-radius: 19px; padding: 0px; }"
         "QPushButton:hover { background-color: #e5e9f0; border-color: #bfc7d4; }"
         "QPushButton:pressed { background-color: #dce2ec; }");
 
     connect(backBtn_, &QPushButton::clicked, this, &SettingsWindow::closeRequested);
 
-    // Horizontally scrollable flat tab bar (zero < > scroller buttons)
+    // Unified seamless pill tab strip (click-and-drag or wheel to scroll horizontally)
     tabScroll_ = new QScrollArea(topCard);
     tabScroll_->setObjectName("TabStripScroll");
     tabScroll_->setWidgetResizable(true);
     tabScroll_->setFrameShape(QFrame::NoFrame);
     tabScroll_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    tabScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-    tabScroll_->setFixedHeight(40);
+    tabScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    tabScroll_->setFixedHeight(38);
+
+    tabDragFilter_ = new HorizontalDragScrollFilter(tabScroll_);
+    tabScroll_->viewport()->installEventFilter(tabDragFilter_);
 
     tabBarHost_ = new QWidget(tabScroll_);
     tabBarHost_->setStyleSheet("background: transparent;");
+    tabBarHost_->installEventFilter(tabDragFilter_);
     auto* tabBarLay = new QHBoxLayout(tabBarHost_);
-    tabBarLay->setContentsMargins(0, 0, 0, 0);
-    tabBarLay->setSpacing(4);
+    tabBarLay->setContentsMargins(3, 2, 3, 2);
+    tabBarLay->setSpacing(3);
     tabBarLay->addStretch();
     tabScroll_->setWidget(tabBarHost_);
 
@@ -160,6 +260,9 @@ void SettingsWindow::addTabPage(QWidget* page) {
     btn->setObjectName("NavTabButton");
     btn->setCheckable(true);
     btn->setCursor(Qt::PointingHandCursor);
+    if (tabDragFilter_) {
+        btn->installEventFilter(tabDragFilter_);
+    }
 
     auto* lay = qobject_cast<QHBoxLayout*>(tabBarHost_->layout());
     if (lay && lay->count() > 0) {
@@ -408,7 +511,8 @@ void SettingsWindow::buildDiagnosticsTab() {
 }
 
 void SettingsWindow::retranslateUi() {
-    backBtn_->setText(QString::fromUtf8("\xE2\x86\x90  ") + I18n::tr("settings.back_btn"));
+    backBtn_->setToolTip(I18n::tr("settings.back_btn"));
+    backBtn_->setAccessibleName(I18n::tr("settings.back_btn"));
 
     if (tabButtons_.size() >= 6) {
         tabButtons_[0]->setText(I18n::tr("settings.tab_general"));
