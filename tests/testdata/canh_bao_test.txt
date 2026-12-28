@@ -1,0 +1,59 @@
+======================================================================
+FILE TEXT TEST CANH BAO (WARNING & CRITICAL) - DU LIEU GIA LAP
+======================================================================
+Copy tung dong duoi moi muc (Ctrl+C) roi dan (Ctrl+V) vao Notepad /
+Chrome / Edge de kiem tra hop thoai canh bao 30 giay.
+
+----------------------------------------------------------------------
+NHOM 1: CANH BAO MUC WARNING (Khung mau vang)
+----------------------------------------------------------------------
+
+[1] IP noi bo (INTERNAL_IP)
+192.168.10.25
+
+[2] Ten mien / Hostname noi bo (INTERNAL_HOSTNAME)
+db-primary.internal
+
+[3] Duong dan noi bo (INTERNAL_URL)
+https://git.internal/backend/payment-service
+
+[4] Nhan tai lieu mat (SOURCE_CONFIDENTIAL_MARKER)
+CONFIDENTIAL - Ke hoach phat hanh noi bo Q4
+
+[5] Email ca nhan (PERSONAL_DATA_EMAIL)
+tran.minh.khoa@company-internal.vn
+
+[6] So dien thoai (PERSONAL_DATA_PHONE)
++84 (091) 888-9999
+
+----------------------------------------------------------------------
+NHOM 2: CANH BAO MUC CRITICAL (Khung mau do noi bat)
+----------------------------------------------------------------------
+
+[7] Mat khau gan trong cau hinh (SECRET_PASSWORD_ASSIGNMENT)
+db_password=FakeStrongPass#2026!
+
+[8] API Key dang sk- (SECRET_GENERIC_API_KEY)
+sk-FakeSyntheticApiKey1234567890abcdef
+
+[9] GitHub Token gia lap (SECRET_CLOUD_CREDENTIAL)
+ghp_FakeSyntheticToken1234567890abcdefghij
+
+[10] AWS Access Key gia lap (SECRET_CLOUD_CREDENTIAL)
+AKIAFAKETESTKEY12345
+
+[11] Bearer Token + JWT (SECRET_BEARER_TOKEN + SECRET_JWT)
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0LXVzZXIiLCJyb2xlIjoiYWRtaW4ifQ.FakeSignatureValue1234567890abcdef
+
+[12] Chuoi ket noi Database co mat khau (DATABASE_CONNECTION_STRING)
+postgresql://app_user:FakeDbSecret9911!@10.20.30.40:5432/orders_db
+
+[13] Khoa rieng tu PEM (SECRET_PRIVATE_KEY)
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEAFakePrivateKeyBodyForTestingOnly1234567890
+-----END RSA PRIVATE KEY-----
+
+[14] Khoa rieng tu OpenSSH (SSH_PRIVATE_KEY)
+-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAAFakeSyntheticSshKeyDataForTesting
+-----END OPENSSH PRIVATE KEY-----

@@ -1,0 +1,157 @@
+#include "app/Application.h"
+
+#include "common/Logger.h"
+#include "ui/I18n.h"
+
+#include <QApplication>
+#include <QMessageBox>
+
+namespace csg::app {
+
+Application::Application(QObject* parent) : QObject(parent) {}
+
+Application::~Application() {
+    shutdown();
+}
+
+bool Application::start(bool showDashboardOnLaunch) {
+    const auto dbPath = storage::Database::defaultDatabasePath();
+    Logger::instance().setLogFile(dbPath.parent_path() / L"logs" / L"csg.log");
+    Logger::instance().info("Application", "Starting Clipboard Security Guard");
+
+    if (!database_.open(dbPath)) {
+        Logger::instance().error("Application", "Failed to open SQLite database: " + database_.lastError());
+        // Fail-safe (Section 14): continue with in-memory DB if disk DB unavailable, report degraded history.
+        (void)database_.open(":memory:");
+    }
+
+    // Load saved language before creating UI widgets.
+    ui::I18n::setLanguageCode(database_.loadSettings().language);
+
+    coordinator_ = std::make_unique<enforcement::PasteCoordinator>(database_);
+    tray_ = std::make_unique<ui::TrayController>();
+    dashboard_ = std::make_unique<ui::DashboardWindow>(*coordinator_);
+    settings_ = std::make_unique<ui::SettingsWindow>(*coordinator_, dashboard_.get());
+
+    connect(settings_.get(), &ui::SettingsWindow::languageChanged, this, [this]() {
+        tray_->retranslateUi();
+        dashboard_->retranslateUi();
+    });
+
+    connect(coordinator_.get(), &enforcement::PasteCoordinator::statusChanged,
+            tray_.get(), &ui::TrayController::updateStatus);
+    connect(coordinator_.get(), &enforcement::PasteCoordinator::statusChanged,
+            dashboard_.get(), &ui::DashboardWindow::updateStatus);
+    connect(coordinator_.get(), &enforcement::PasteCoordinator::snapshotAnalyzed,
+            this, &Application::onSnapshotAnalyzed);
+    connect(coordinator_.get(), &enforcement::PasteCoordinator::confirmationRequested,
+            this, &Application::onConfirmationRequested);
+    connect(coordinator_.get(), &enforcement::PasteCoordinator::confirmationInvalidated,
+            this, &Application::onConfirmationInvalidated);
+    connect(coordinator_.get(), &enforcement::PasteCoordinator::eventRecorded,
+            dashboard_.get(), &ui::DashboardWindow::refreshMetricsAndHistory);
+    connect(coordinator_.get(), &enforcement::PasteCoordinator::monitorOnlyAlert,
+            this, &Application::onMonitorOnlyAlert);
+
+    connect(tray_.get(), &ui::TrayController::openDashboardRequested, this, [this]() {
+        dashboard_->refreshMetricsAndHistory();
+        dashboard_->show();
+        dashboard_->raise();
+        dashboard_->activateWindow();
+    });
+    connect(tray_.get(), &ui::TrayController::toggleMonitoringRequested, this, &Application::onToggleMonitoring);
+    connect(tray_.get(), &ui::TrayController::openTrustedAppsRequested, this, [this]() {
+        settings_->openTab(1);
+    });
+    connect(tray_.get(), &ui::TrayController::openSettingsRequested, this, [this]() {
+        settings_->openTab(0);
+    });
+    connect(tray_.get(), &ui::TrayController::exitRequested, this, [this]() {
+        shutdown();
+        QApplication::quit();
+    });
+
+    connect(dashboard_.get(), &ui::DashboardWindow::toggleMonitoringRequested, this, &Application::onToggleMonitoring);
+    connect(dashboard_.get(), &ui::DashboardWindow::openTrustedAppsRequested, this, [this]() {
+        settings_->openTab(1);
+    });
+    connect(dashboard_.get(), &ui::DashboardWindow::openSettingsRequested, this, [this]() {
+        settings_->openTab(0);
+    });
+    connect(dashboard_.get(), &ui::DashboardWindow::openDiagnosticsRequested, this, [this]() {
+        settings_->openTab(5);
+    });
+
+    coordinator_->initialize(true);
+    tray_->show();
+
+    if (showDashboardOnLaunch) {
+        dashboard_->show();
+    }
+    return true;
+}
+
+void Application::shutdown() {
+    if (activeDialog_) {
+        activeDialog_->invalidateAndClose("Application shutting down.");
+    }
+    if (coordinator_) {
+        coordinator_->shutdown();
+    }
+    settings_.reset();
+    dashboard_.reset();
+    tray_.reset();
+    coordinator_.reset();
+    database_.close();
+}
+
+void Application::onToggleMonitoring() {
+    if (!coordinator_) return;
+    if (coordinator_->isMonitoring()) {
+        coordinator_->pauseMonitoring();
+    } else {
+        coordinator_->startMonitoring(true);
+    }
+}
+
+void Application::onSnapshotAnalyzed(const ClipboardSnapshot& snapshot) {
+    dashboard_->updateSnapshot(snapshot);
+    if (snapshot.riskLevel == RiskLevel::Warning || snapshot.riskLevel == RiskLevel::Critical) {
+        const QString lvl = (snapshot.riskLevel == RiskLevel::Critical) ? "Critical" : "Warning";
+        tray_->updateRecentAlert(QString("%1 (%2/100)").arg(lvl).arg(snapshot.riskScore));
+    }
+}
+
+void Application::onConfirmationRequested(const enforcement::PendingPastePrompt& prompt) {
+    if (activeDialog_) {
+        activeDialog_->invalidateAndClose("Superseded by newer paste request.");
+    }
+
+    auto* dialog = new ui::ConfirmationDialog(prompt);
+    activeDialog_ = dialog;
+    dialog->setAttribute(Qt::WA_DeleteOnClose, false);
+    dialog->exec();
+
+    const auto choice = dialog->chosenAction();
+    const auto reqId = dialog->requestId();
+    dialog->deleteLater();
+    activeDialog_.clear();
+
+    if (coordinator_) {
+        coordinator_->resolveConfirmation(reqId, choice);
+    }
+}
+
+void Application::onConfirmationInvalidated(std::uint64_t requestId, const QString& reason) {
+    if (activeDialog_ && activeDialog_->requestId() == requestId) {
+        activeDialog_->invalidateAndClose(reason);
+    }
+}
+
+void Application::onMonitorOnlyAlert(const QString& title, const QString& body) {
+    if (coordinator_ && coordinator_->settings().showTrayNotifications) {
+        tray_->showNotification(title, body, true);
+    }
+}
+
+} // namespace csg::app

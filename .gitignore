@@ -1,0 +1,53 @@
+# Build directories
+build/
+out/
+cmake-build-*/
+*_autogen/
+
+# CMake / Ninja
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+.ninja_deps
+.ninja_log
+
+# Visual Studio / MSVC / IDEs
+.vs/
+.vscode/
+.idea/
+.cache/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+*.filters
+*.opensdf
+*.sdf
+*.ipch
+*.tlog
+
+# Compiled binaries & intermediate artifacts
+*.obj
+*.o
+*.res
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.a
+*.dll
+*.exe
+
+# Local runtime data, logs, and SQLite databases (never commit local user DBs or logs)
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# OS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store

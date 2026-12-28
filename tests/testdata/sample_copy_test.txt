@@ -1,0 +1,244 @@
+======================================================================
+CLIPBOARD SECURITY GUARD - FILE TEST COPY / PASTE (DU LIEU GIA LAP)
+======================================================================
+Luu y: Tat ca chuoi duoi day deu la du lieu gia lap de test, KHONG PHAI
+secret that. Hay chay ClipboardSecurityGuard.exe, sau do boi den tung
+dong ben duoi -> Ctrl+C -> thu Ctrl+V (hoac Shift+Insert) vao Notepad
+hoac trinh duyet (app chua nam trong Trusted Applications).
+
+----------------------------------------------------------------------
+1. SAFE (An toan - Paste binh thuong, KHONG hien canh bao)
+----------------------------------------------------------------------
+Xin chao, day la van ban thong thuong de kiem tra.
+http://localhost:8080/api/health
+password=changeme
+email=user@example.com
+public_dns=8.8.8.8
+
+----------------------------------------------------------------------
+2. WARNING (Canh bao - Hien hop thoai xac nhan mau vang)
+----------------------------------------------------------------------
+[INTERNAL_IP]
+May chu noi bo dang chay tai 10.24.8.15 cong 8080
+
+[INTERNAL_HOSTNAME]
+Hay kiem tra log tren build01.corp
+
+[INTERNAL_URL]
+Tai lieu kien truc: https://wiki.internal/architecture
+
+[SOURCE_CONFIDENTIAL_MARKER]
+INTERNAL ONLY - Bao cao doanh thu quy 4
+
+[PERSONAL_DATA_EMAIL]
+Lien he: nguyen.van.a@acme-company.org
+
+[PERSONAL_DATA_PHONE]
+So dien thoai: +84 (090) 123-4567
+
+----------------------------------------------------------------------
+3. CRITICAL (Nguy hiem cao - Hien hop thoai canh bao do noi bat)
+----------------------------------------------------------------------
+[SECRET_PASSWORD_ASSIGNMENT]
+db_password=FakeProdPass_987654321!
+
+[SECRET_GENERIC_API_KEY]
+sk-FakeTestKey9876543210abcdefghij
+
+[SECRET_CLOUD_CREDENTIAL]
+ghp_FakeTestToken1234567890abcdefghijklmnop
+
+[SECRET_BEARER_TOKEN + SECRET_JWT]
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwidXNlciI6InRlc3QifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
+
+[DATABASE_CONNECTION_STRING]
+postgres://svc_admin:FakeDbPass9988!@db.corp:5432/payments
+
+[SECRET_PRIVATE_KEY]
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEAFakeSyntheticKeyDataOnlyForTesting1234567890
+-----END RSA PRIVATE KEY-----
+
+
+======================================================================
+CLIPBOARD SECURITY GUARD - FILE TEST COPY / PASTE (DU LIEU GIA LAP)
+======================================================================
+Luu y: Tat ca chuoi duoi day deu la du lieu gia lap de test, KHONG PHAI
+secret that. Hay chay ClipboardSecurityGuard.exe, sau do boi den tung
+dong ben duoi -> Ctrl+C -> thu Ctrl+V (hoac Shift+Insert) vao Notepad
+hoac trinh duyet (app chua nam trong Trusted Applications).
+
+----------------------------------------------------------------------
+1. SAFE (An toan - Paste binh thuong, KHONG hien canh bao)
+----------------------------------------------------------------------
+Xin chao, day la van ban thong thuong de kiem tra.
+http://localhost:8080/api/health
+password=changeme
+email=user@example.com
+public_dns=8.8.8.8
+
+----------------------------------------------------------------------
+2. WARNING (Canh bao - Hien hop thoai xac nhan mau vang)
+----------------------------------------------------------------------
+[INTERNAL_IP]
+May chu noi bo dang chay tai 10.24.8.15 cong 8080
+
+[INTERNAL_HOSTNAME]
+Hay kiem tra log tren build01.corp
+
+[INTERNAL_URL]
+Tai lieu kien truc: https://wiki.internal/architecture
+
+[SOURCE_CONFIDENTIAL_MARKER]
+INTERNAL ONLY - Bao cao doanh thu quy 4
+
+[PERSONAL_DATA_EMAIL]
+Lien he: nguyen.van.a@acme-company.org
+
+[PERSONAL_DATA_PHONE]
+So dien thoai: +84 (090) 123-4567
+
+----------------------------------------------------------------------
+3. CRITICAL (Nguy hiem cao - Hien hop thoai canh bao do noi bat)
+----------------------------------------------------------------------
+[SECRET_PASSWORD_ASSIGNMENT]
+db_password=FakeProdPass_987654321!
+
+[SECRET_GENERIC_API_KEY]
+sk-FakeTestKey9876543210abcdefghij
+
+[SECRET_CLOUD_CREDENTIAL]
+ghp_FakeTestToken1234567890abcdefghijklmnop
+
+[SECRET_BEARER_TOKEN + SECRET_JWT]
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwidXNlciI6InRlc3QifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
+
+[DATABASE_CONNECTION_STRING]
+postgres://svc_admin:FakeDbPass9988!@db.corp:5432/payments
+
+[SECRET_PRIVATE_KEY]
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEAFakeSyntheticKeyDataOnlyForTesting1234567890
+-----END RSA PRIVATE KEY-----
+
+======================================================================
+CLIPBOARD SECURITY GUARD - FILE TEST COPY / PASTE (DU LIEU GIA LAP)
+======================================================================
+Luu y: Tat ca chuoi duoi day deu la du lieu gia lap de test, KHONG PHAI
+secret that. Hay chay ClipboardSecurityGuard.exe, sau do boi den tung
+dong ben duoi -> Ctrl+C -> thu Ctrl+V (hoac Shift+Insert) vao Notepad
+hoac trinh duyet (app chua nam trong Trusted Applications).
+
+----------------------------------------------------------------------
+1. SAFE (An toan - Paste binh thuong, KHONG hien canh bao)
+----------------------------------------------------------------------
+Xin chao, day la van ban thong thuong de kiem tra.
+http://localhost:8080/api/health
+password=changeme
+email=user@example.com
+public_dns=8.8.8.8
+
+----------------------------------------------------------------------
+2. WARNING (Canh bao - Hien hop thoai xac nhan mau vang)
+----------------------------------------------------------------------
+[INTERNAL_IP]
+May chu noi bo dang chay tai 10.24.8.15 cong 8080
+
+[INTERNAL_HOSTNAME]
+Hay kiem tra log tren build01.corp
+
+[INTERNAL_URL]
+Tai lieu kien truc: https://wiki.internal/architecture
+
+[SOURCE_CONFIDENTIAL_MARKER]
+INTERNAL ONLY - Bao cao doanh thu quy 4
+
+[PERSONAL_DATA_EMAIL]
+Lien he: nguyen.van.a@acme-company.org
+
+[PERSONAL_DATA_PHONE]
+So dien thoai: +84 (090) 123-4567
+
+----------------------------------------------------------------------
+3. CRITICAL (Nguy hiem cao - Hien hop thoai canh bao do noi bat)
+----------------------------------------------------------------------
+[SECRET_PASSWORD_ASSIGNMENT]
+db_password=FakeProdPass_987654321!
+
+[SECRET_GENERIC_API_KEY]
+sk-FakeTestKey9876543210abcdefghij
+
+[SECRET_CLOUD_CREDENTIAL]
+ghp_FakeTestToken1234567890abcdefghijklmnop
+
+[SECRET_BEARER_TOKEN + SECRET_JWT]
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwidXNlciI6InRlc3QifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
+
+[DATABASE_CONNECTION_STRING]
+postgres://svc_admin:FakeDbPass9988!@db.corp:5432/payments
+
+[SECRET_PRIVATE_KEY]
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEAFakeSyntheticKeyDataOnlyForTesting1234567890
+-----END RSA PRIVATE KEY-----
+
+======================================================================
+CLIPBOARD SECURITY GUARD - FILE TEST COPY / PASTE (DU LIEU GIA LAP)
+======================================================================
+Luu y: Tat ca chuoi duoi day deu la du lieu gia lap de test, KHONG PHAI
+secret that. Hay chay ClipboardSecurityGuard.exe, sau do boi den tung
+dong ben duoi -> Ctrl+C -> thu Ctrl+V (hoac Shift+Insert) vao Notepad
+hoac trinh duyet (app chua nam trong Trusted Applications).
+
+----------------------------------------------------------------------
+1. SAFE (An toan - Paste binh thuong, KHONG hien canh bao)
+----------------------------------------------------------------------
+Xin chao, day la van ban thong thuong de kiem tra.
+http://localhost:8080/api/health
+password=changeme
+email=user@example.com
+public_dns=8.8.8.8
+
+----------------------------------------------------------------------
+2. WARNING (Canh bao - Hien hop thoai xac nhan mau vang)
+----------------------------------------------------------------------
+[INTERNAL_IP]
+May chu noi bo dang chay tai 10.24.8.15 cong 8080
+
+[INTERNAL_HOSTNAME]
+Hay kiem tra log tren build01.corp
+
+[INTERNAL_URL]
+Tai lieu kien truc: https://wiki.internal/architecture
+
+[SOURCE_CONFIDENTIAL_MARKER]
+INTERNAL ONLY - Bao cao doanh thu quy 4
+
+[PERSONAL_DATA_EMAIL]
+Lien he: nguyen.van.a@acme-company.org
+
+[PERSONAL_DATA_PHONE]
+So dien thoai: +84 (090) 123-4567
+
+----------------------------------------------------------------------
+3. CRITICAL (Nguy hiem cao - Hien hop thoai canh bao do noi bat)
+----------------------------------------------------------------------
+[SECRET_PASSWORD_ASSIGNMENT]
+db_password=FakeProdPass_987654321!
+
+[SECRET_GENERIC_API_KEY]
+sk-FakeTestKey9876543210abcdefghij
+
+[SECRET_CLOUD_CREDENTIAL]
+ghp_FakeTestToken1234567890abcdefghijklmnop
+
+[SECRET_BEARER_TOKEN + SECRET_JWT]
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwidXNlciI6InRlc3QifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
+
+[DATABASE_CONNECTION_STRING]
+postgres://svc_admin:FakeDbPass9988!@db.corp:5432/payments
+
+[SECRET_PRIVATE_KEY]
+-----BEGIN RSA PRIVATE KEY-----
+MIIEowIBAAKCAQEAFakeSyntheticKeyDataOnlyForTesting1234567890
+-----END RSA PRIVATE KEY-----
