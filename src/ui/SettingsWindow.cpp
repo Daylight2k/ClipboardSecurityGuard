@@ -161,16 +161,16 @@ void SettingsWindow::buildGeneralTab() {
     ttlLabel_ = new QLabel(page);
     approvalTtlSpin_ = new QSpinBox(page);
     approvalTtlSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    approvalTtlSpin_->setRange(1000, 120000);
-    approvalTtlSpin_->setSingleStep(1000);
-    approvalTtlSpin_->setSuffix(" ms");
+    approvalTtlSpin_->setRange(1, 120);
+    approvalTtlSpin_->setSingleStep(1);
+    approvalTtlSpin_->setSuffix(" s");
 
     maxTextLabel_ = new QLabel(page);
     maxTextKbSpin_ = new QSpinBox(page);
     maxTextKbSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    maxTextKbSpin_->setRange(64, 16384);
-    maxTextKbSpin_->setSingleStep(128);
-    maxTextKbSpin_->setSuffix(" KiB");
+    maxTextKbSpin_->setRange(1, 16);
+    maxTextKbSpin_->setSingleStep(1);
+    maxTextKbSpin_->setSuffix(" MB");
 
     safeMaxLabel_ = new QLabel(page);
     safeMaxScoreSpin_ = new QSpinBox(page);
@@ -430,8 +430,8 @@ void SettingsWindow::reloadFromCoordinator() {
 
     warningActionCombo_->setCurrentIndex(s.warningAction == policy::PolicyAction::Confirm ? 0 : 1);
     criticalActionCombo_->setCurrentIndex(s.criticalAction == policy::PolicyAction::Confirm ? 0 : 1);
-    approvalTtlSpin_->setValue(s.approvalTtlMs);
-    maxTextKbSpin_->setValue(static_cast<int>(s.maxTextBytes / 1024));
+    approvalTtlSpin_->setValue(std::clamp(s.approvalTtlMs / 1000, 1, 120));
+    maxTextKbSpin_->setValue(std::clamp(static_cast<int>(s.maxTextBytes / (1024 * 1024)), 1, 16));
     safeMaxScoreSpin_->setValue(s.safeMaxScore);
     warningMaxScoreSpin_->setValue(s.warningMaxScore);
 
@@ -614,8 +614,8 @@ void SettingsWindow::onSaveClicked() {
 
     s.warningAction = (warningActionCombo_->currentIndex() == 0) ? policy::PolicyAction::Confirm : policy::PolicyAction::Allow;
     s.criticalAction = (criticalActionCombo_->currentIndex() == 0) ? policy::PolicyAction::Confirm : policy::PolicyAction::Allow;
-    s.approvalTtlMs = approvalTtlSpin_->value();
-    s.maxTextBytes = static_cast<std::size_t>(maxTextKbSpin_->value()) * 1024;
+    s.approvalTtlMs = approvalTtlSpin_->value() * 1000;
+    s.maxTextBytes = static_cast<std::size_t>(maxTextKbSpin_->value()) * 1024 * 1024;
     s.safeMaxScore = safeMaxScoreSpin_->value();
     s.warningMaxScore = warningMaxScoreSpin_->value();
 
