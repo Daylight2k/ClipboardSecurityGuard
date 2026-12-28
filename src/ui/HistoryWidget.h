@@ -33,6 +33,7 @@ private:
     void populateTable();
 
     storage::EventRepository& repo_;
+    QLabel* titleLabel_ = nullptr;
     QLabel* filterLabel_ = nullptr;
     QComboBox* filterCombo_ = nullptr;
     QPushButton* refreshBtn_ = nullptr;

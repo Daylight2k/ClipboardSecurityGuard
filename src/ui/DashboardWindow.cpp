@@ -13,13 +13,16 @@ namespace {
 
 QFrame* makeMetricCard(QLabel*& titleOut, QLabel*& valueOut, QWidget* parent) {
     auto* card = new QFrame(parent);
-    card->setFrameShape(QFrame::StyledPanel);
-    card->setStyleSheet("QFrame { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 6px; padding: 8px; }");
+    card->setObjectName("CardFrame");
     auto* lay = new QVBoxLayout(card);
+    lay->setContentsMargins(16, 14, 16, 14);
+    lay->setSpacing(6);
+
     titleOut = new QLabel("", card);
-    titleOut->setStyleSheet("color: #6c757d; font-size: 11px; border: none;");
+    titleOut->setStyleSheet("color: #6b7280; font-size: 12px; font-weight: 500; border: none; background: transparent;");
     valueOut = new QLabel("-", card);
-    valueOut->setStyleSheet("font-size: 16px; font-weight: bold; color: #212529; border: none;");
+    valueOut->setStyleSheet("font-size: 22px; font-weight: 700; color: #111827; border: none; background: transparent;");
+
     lay->addWidget(titleOut);
     lay->addWidget(valueOut);
     return card;
@@ -30,32 +33,43 @@ QFrame* makeMetricCard(QLabel*& titleOut, QLabel*& valueOut, QWidget* parent) {
 DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWidget* parent)
     : QMainWindow(parent), coordinator_(coordinator) {
     setWindowIcon(I18n::createAppIcon());
-    resize(880, 560);
+    resize(960, 620);
 
     auto* central = new QWidget(this);
     auto* root = new QVBoxLayout(central);
-    root->setSpacing(12);
+    root->setContentsMargins(20, 18, 20, 18);
+    root->setSpacing(14);
 
-    auto* headerRow = new QHBoxLayout();
-    statusBadge_ = new QLabel("", central);
-    statusBadge_->setStyleSheet("background: #6c757d; color: white; font-weight: bold; padding: 6px 12px; border-radius: 4px;");
-    statusDetailLabel_ = new QLabel("", central);
+    // Top status card
+    auto* statusCard = new QFrame(central);
+    statusCard->setObjectName("CardFrame");
+    auto* headerRow = new QHBoxLayout(statusCard);
+    headerRow->setContentsMargins(16, 12, 16, 12);
+    headerRow->setSpacing(12);
+
+    statusBadge_ = new QLabel("", statusCard);
+    statusDetailLabel_ = new QLabel("", statusCard);
     statusDetailLabel_->setWordWrap(true);
+    statusDetailLabel_->setStyleSheet("color: #1f2937; font-size: 13px; border: none; background: transparent;");
 
-    toggleBtn_ = new QPushButton("", central);
+    toggleBtn_ = new QPushButton("", statusCard);
     headerRow->addWidget(statusBadge_);
     headerRow->addWidget(statusDetailLabel_, 1);
     headerRow->addWidget(toggleBtn_);
-    root->addLayout(headerRow);
+    root->addWidget(statusCard);
 
+    // 4 equal-width metric cards
     auto* cardsRow = new QHBoxLayout();
-    cardsRow->addWidget(makeMetricCard(currentRiskTitle_, currentRiskValue_, central));
-    cardsRow->addWidget(makeMetricCard(lastAnalyzedTitle_, lastAnalyzedValue_, central));
-    cardsRow->addWidget(makeMetricCard(warningTodayTitle_, warningTodayValue_, central));
-    cardsRow->addWidget(makeMetricCard(criticalTodayTitle_, criticalTodayValue_, central));
+    cardsRow->setSpacing(12);
+    cardsRow->addWidget(makeMetricCard(currentRiskTitle_, currentRiskValue_, central), 1);
+    cardsRow->addWidget(makeMetricCard(lastAnalyzedTitle_, lastAnalyzedValue_, central), 1);
+    cardsRow->addWidget(makeMetricCard(warningTodayTitle_, warningTodayValue_, central), 1);
+    cardsRow->addWidget(makeMetricCard(criticalTodayTitle_, criticalTodayValue_, central), 1);
     root->addLayout(cardsRow);
 
+    // Action buttons row
     auto* actionsRow = new QHBoxLayout();
+    actionsRow->setSpacing(10);
     trustedBtn_ = new QPushButton("", central);
     settingsBtn_ = new QPushButton("", central);
     testBtn_ = new QPushButton("", central);
@@ -65,9 +79,8 @@ DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWi
     actionsRow->addStretch();
     root->addLayout(actionsRow);
 
-    histLabel_ = new QLabel("", central);
-    root->addWidget(histLabel_);
-
+    // Redacted event history (includes header row + filter + table)
+    histLabel_ = nullptr;
     historyWidget_ = new HistoryWidget(coordinator_.eventRepository(), central);
     root->addWidget(historyWidget_, 1);
 
@@ -96,7 +109,6 @@ void DashboardWindow::retranslateUi() {
     trustedBtn_->setText(I18n::tr("dash.btn_trusted"));
     settingsBtn_->setText(I18n::tr("dash.btn_settings"));
     testBtn_->setText(I18n::tr("dash.btn_diag"));
-    histLabel_->setText(I18n::tr("dash.recent_events"));
 
     historyWidget_->retranslateUi();
     updateStatus(lastStatus_, lastDetail_);
@@ -107,25 +119,28 @@ void DashboardWindow::updateStatus(enforcement::GuardStatus status, const QStrin
     lastStatus_ = status;
     lastDetail_ = detail;
     statusDetailLabel_->setText(detail);
+
+    const QString pillBase = "color: #ffffff; font-size: 11px; font-weight: 700; "
+                             "padding: 5px 14px; border-radius: 13px; border: none;";
     switch (status) {
         case enforcement::GuardStatus::Monitoring:
             statusBadge_->setText(I18n::tr("status.monitoring"));
-            statusBadge_->setStyleSheet("background: #1f8b4c; color: white; font-weight: bold; padding: 6px 12px; border-radius: 4px;");
-            toggleBtn_->setText(I18n::tr("dash.pause_btn"));
+            statusBadge_->setStyleSheet("background-color: #22a559; " + pillBase);
+            toggleBtn_->setText(QString::fromUtf8("\xE2\x8F\xB8 ") + I18n::tr("dash.pause_btn"));
             break;
         case enforcement::GuardStatus::Degraded:
             statusBadge_->setText(I18n::tr("status.degraded"));
-            statusBadge_->setStyleSheet("background: #d97706; color: white; font-weight: bold; padding: 6px 12px; border-radius: 4px;");
-            toggleBtn_->setText(I18n::tr("dash.pause_btn"));
+            statusBadge_->setStyleSheet("background-color: #d97706; " + pillBase);
+            toggleBtn_->setText(QString::fromUtf8("\xE2\x8F\xB8 ") + I18n::tr("dash.pause_btn"));
             break;
         case enforcement::GuardStatus::Paused:
             statusBadge_->setText(I18n::tr("status.paused"));
-            statusBadge_->setStyleSheet("background: #6c757d; color: white; font-weight: bold; padding: 6px 12px; border-radius: 4px;");
-            toggleBtn_->setText(I18n::tr("dash.resume_btn"));
+            statusBadge_->setStyleSheet("background-color: #6b7280; " + pillBase);
+            toggleBtn_->setText(QString::fromUtf8("\xE2\x96\xB6 ") + I18n::tr("dash.resume_btn"));
             break;
         case enforcement::GuardStatus::Error:
             statusBadge_->setText(I18n::tr("status.error"));
-            statusBadge_->setStyleSheet("background: #c62828; color: white; font-weight: bold; padding: 6px 12px; border-radius: 4px;");
+            statusBadge_->setStyleSheet("background-color: #c62828; " + pillBase);
             toggleBtn_->setText(I18n::tr("dash.retry_btn"));
             break;
     }
@@ -134,14 +149,32 @@ void DashboardWindow::updateStatus(enforcement::GuardStatus status, const QStrin
 void DashboardWindow::updateSnapshot(const ClipboardSnapshot& snapshot) {
     lastSnapshot_ = snapshot;
     QString riskText;
+    QString color = "#111827";
     switch (snapshot.riskLevel) {
-        case RiskLevel::Safe:        riskText = I18n::tr("risk.safe").arg(snapshot.riskScore); break;
-        case RiskLevel::Warning:     riskText = I18n::tr("risk.warning").arg(snapshot.riskScore); break;
-        case RiskLevel::Critical:    riskText = I18n::tr("risk.critical").arg(snapshot.riskScore); break;
-        case RiskLevel::Unsupported: riskText = I18n::tr("risk.unsupported"); break;
-        case RiskLevel::Unknown:     riskText = I18n::tr("risk.unknown"); break;
+        case RiskLevel::Safe:
+            riskText = I18n::tr("risk.safe").arg(snapshot.riskScore);
+            color = "#1f9d55";
+            break;
+        case RiskLevel::Warning:
+            riskText = I18n::tr("risk.warning").arg(snapshot.riskScore);
+            color = "#d97706";
+            break;
+        case RiskLevel::Critical:
+            riskText = I18n::tr("risk.critical").arg(snapshot.riskScore);
+            color = "#c62828";
+            break;
+        case RiskLevel::Unsupported:
+            riskText = I18n::tr("risk.unsupported");
+            color = "#6b7280";
+            break;
+        case RiskLevel::Unknown:
+            riskText = I18n::tr("risk.unknown");
+            color = "#6b7280";
+            break;
     }
     currentRiskValue_->setText(riskText);
+    currentRiskValue_->setStyleSheet(
+        QString("font-size: 22px; font-weight: 700; color: %1; border: none; background: transparent;").arg(color));
 
     if (snapshot.sequenceNumber != 0) {
         lastAnalyzedValue_->setText(QDateTime::currentDateTime().toString("HH:mm:ss"));

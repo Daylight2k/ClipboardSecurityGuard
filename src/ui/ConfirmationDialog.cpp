@@ -3,6 +3,7 @@
 #include "policy/TrustedAppStore.h"
 #include "ui/I18n.h"
 
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QListWidget>
 #include <QMessageBox>
@@ -20,13 +21,17 @@ ConfirmationDialog::ConfirmationDialog(
     const bool isCritical = prompt.prominent || prompt.snapshot.riskLevel == RiskLevel::Critical;
     setWindowTitle(I18n::tr("confirm.title"));
     setWindowIcon(I18n::createAppIcon());
-    setMinimumWidth(540);
+    setMinimumWidth(600);
     setModal(true);
 
     auto* root = new QVBoxLayout(this);
-    root->setSpacing(10);
+    root->setContentsMargins(20, 18, 20, 18);
+    root->setSpacing(14);
 
+    // Prominent alert banner matching the Windows 11 mockup
+    const QString bannerPrefix = QString::fromUtf8("\xE2\x9A\xA0  ");
     auto* banner = new QLabel(
+        bannerPrefix +
         (isCritical ? I18n::tr("confirm.banner_critical") : I18n::tr("confirm.banner_warning"))
             .arg(prompt.snapshot.riskScore),
         this);
@@ -34,16 +39,18 @@ ConfirmationDialog::ConfirmationDialog(
     banner->setAccessibleName(banner->text());
     banner->setStyleSheet(
         isCritical
-            ? "background-color: #8b1e1e; color: #ffffff; font-weight: bold; padding: 10px; border-radius: 4px;"
-            : "background-color: #8a5a00; color: #ffffff; font-weight: bold; padding: 10px; border-radius: 4px;");
+            ? "background-color: #8b1e1e; color: #ffffff; font-size: 14px; font-weight: 700; padding: 13px 16px; border-radius: 8px;"
+            : "background-color: #9a5b00; color: #ffffff; font-size: 14px; font-weight: 700; padding: 13px 16px; border-radius: 8px;");
     root->addWidget(banner);
 
     auto* subtitle = new QLabel(
         isCritical ? I18n::tr("confirm.sub_critical") : I18n::tr("confirm.sub_warning"),
         this);
     subtitle->setWordWrap(true);
+    subtitle->setStyleSheet("color: #1f2937; font-size: 13px;");
     root->addWidget(subtitle);
 
+    // Clean metadata grid
     const QString destName = destination_.resolved
         ? QString::fromStdWString(destination_.executableName)
         : (destination_.accessDenied ? "Unknown (Elevated / Access Denied)" : "Unknown Application");
@@ -53,19 +60,23 @@ ConfirmationDialog::ConfirmationDialog(
                ? "Executable path inaccessible (UIPI may block synthetic paste replay into elevated apps)."
                : "Could not resolve executable identity.");
 
-    auto* destLabel = new QLabel(
+    auto* metaLabel = new QLabel(
         I18n::tr("confirm.dest_html")
             .arg(destName.toHtmlEscaped(), destPath.toHtmlEscaped(), toString(prompt.shortcut)),
         this);
-    destLabel->setWordWrap(true);
-    destLabel->setTextFormat(Qt::RichText);
-    root->addWidget(destLabel);
+    metaLabel->setWordWrap(true);
+    metaLabel->setTextFormat(Qt::RichText);
+    metaLabel->setStyleSheet("color: #1f2937; line-height: 150%; padding-left: 2px;");
+    root->addWidget(metaLabel);
 
     auto* findingsTitle = new QLabel(I18n::tr("confirm.findings_title"), this);
+    findingsTitle->setStyleSheet("color: #111827; font-size: 13px;");
     root->addWidget(findingsTitle);
 
     auto* findingsList = new QListWidget(this);
+    findingsList->setObjectName("FindingsList");
     findingsList->setMaximumHeight(130);
+    findingsList->setSelectionMode(QAbstractItemView::NoSelection);
     findingsList->setAccessibleName("Detected sensitive patterns list");
     for (const auto& f : prompt.snapshot.findings) {
         const QString sev = (f.severity == FindingSeverity::Critical) ? "[CRITICAL]" : "[WARNING]";
@@ -81,14 +92,18 @@ ConfirmationDialog::ConfirmationDialog(
     root->addWidget(findingsList);
 
     countdownLabel_ = new QLabel(I18n::tr("confirm.countdown").arg(remainingSeconds_), this);
-    countdownLabel_->setStyleSheet("color: #555555;");
+    countdownLabel_->setStyleSheet("color: #6b7280; font-size: 12px;");
     root->addWidget(countdownLabel_);
 
+    // Bottom button row with Windows 11 primary blue Cancel button
     auto* btnRow = new QHBoxLayout();
+    btnRow->setSpacing(10);
+
     allowOnceBtn_ = new QPushButton(I18n::tr("confirm.btn_allow"), this);
     allowOnceBtn_->setAccessibleName(allowOnceBtn_->text());
 
     cancelBtn_ = new QPushButton(I18n::tr("confirm.btn_cancel"), this);
+    cancelBtn_->setObjectName("PrimaryButton");
     cancelBtn_->setAccessibleName(cancelBtn_->text());
     cancelBtn_->setDefault(true);
 

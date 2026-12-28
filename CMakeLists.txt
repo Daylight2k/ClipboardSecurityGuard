@@ -130,6 +130,7 @@ add_executable(ClipboardSecurityGuard WIN32
     src/app/Application.cpp
     src/ui/I18n.h
     src/ui/I18n.cpp
+    src/ui/Theme.h
     src/ui/TrayController.h
     src/ui/TrayController.cpp
     src/ui/ConfirmationDialog.h

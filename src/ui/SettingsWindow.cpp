@@ -327,6 +327,7 @@ void SettingsWindow::retranslateUi() {
     runTestBtn_->setText(I18n::tr("settings.diag_run"));
 
     if (auto* saveBtn = buttonBox_->button(QDialogButtonBox::Save)) {
+        saveBtn->setObjectName("PrimaryButton");
         saveBtn->setText(I18n::tr("settings.save_btn"));
     }
     if (auto* cancelBtn = buttonBox_->button(QDialogButtonBox::Cancel)) {

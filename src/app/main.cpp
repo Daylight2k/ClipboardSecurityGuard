@@ -2,6 +2,7 @@
 
 #include "platform/windows/Win32Handles.h"
 #include "ui/I18n.h"
+#include "ui/Theme.h"
 
 #include <Windows.h>
 
@@ -16,6 +17,8 @@ int main(int argc, char* argv[]) {
     const bool alreadyRunning = (::GetLastError() == ERROR_ALREADY_EXISTS);
 
     QApplication qtApp(argc, argv);
+    qtApp.setStyle("Fusion");
+    qtApp.setStyleSheet(csg::ui::Theme::appStylesheet());
     qtApp.setApplicationName("Clipboard Security Guard");
     qtApp.setOrganizationName("ClipboardSecurityGuard");
     qtApp.setWindowIcon(csg::ui::I18n::createAppIcon());
