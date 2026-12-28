@@ -4,6 +4,7 @@
 #include "ui/HistoryWidget.h"
 
 #include <QCloseEvent>
+#include <QComboBox>
 #include <QLabel>
 #include <QMainWindow>
 #include <QPushButton>
@@ -20,12 +21,14 @@ public:
 
 public slots:
     void updateStatus(enforcement::GuardStatus status, const QString& detail);
+    void updateProtectionMode(policy::ProtectionMode mode);
     void updateSnapshot(const ClipboardSnapshot& snapshot);
     void refreshMetricsAndHistory();
     void retranslateUi();
 
 signals:
     void toggleMonitoringRequested();
+    void protectionModeSelected(csg::policy::ProtectionMode mode);
     void openTrustedAppsRequested();
     void openSettingsRequested();
     void openDiagnosticsRequested();
@@ -38,6 +41,8 @@ private:
 
     QLabel* statusBadge_ = nullptr;
     QLabel* statusDetailLabel_ = nullptr;
+    QLabel* modeLabel_ = nullptr;
+    QComboBox* modeCombo_ = nullptr;
     QPushButton* toggleBtn_ = nullptr;
 
     QLabel* currentRiskTitle_ = nullptr;

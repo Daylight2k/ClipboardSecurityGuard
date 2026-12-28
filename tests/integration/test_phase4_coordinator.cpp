@@ -153,6 +153,41 @@ void testEndToEndPasteCoordinator() {
         CSG_EXPECT(f.redactedPreview.find("AnotherSecretValue5555") == std::string::npos);
     }
 
+    // 6. CopyGuard mode: flagged copy triggers immediate CopyGuard prompt,
+    //    oversized payload triggers monitorOnlyAlert instead of blocking.
+    CSG_EXPECT(coord.setProtectionMode(policy::ProtectionMode::CopyGuard));
+    CSG_EXPECT(coord.protectionMode() == policy::ProtectionMode::CopyGuard);
+
+    lastPrompt.reset();
+    ClipboardCapture cap4{};
+    cap4.sequenceNumber = 600;
+    cap4.status = ClipboardReadStatus::Ok;
+    cap4.formats.hasUnicodeText = true;
+    cap4.utf8Text = "db_password=CopyGuardSecretTest999";
+    cap4.textByteSize = cap4.utf8Text.size();
+    coord.simulateClipboardCaptureForTest(std::move(cap4));
+    waitEvents(150);
+
+    CSG_EXPECT(lastPrompt.has_value());
+    if (lastPrompt.has_value()) {
+        CSG_EXPECT(lastPrompt->isCopyGuard);
+        CSG_EXPECT(lastPrompt->prominent);
+        coord.resolveConfirmation(lastPrompt->requestId, ConfirmationChoice::Cancel);
+    }
+    waitEvents(50);
+
+    bool sawUnsupportedNotice = false;
+    QObject::connect(&coord, &PasteCoordinator::monitorOnlyAlert, [&](const QString&, const QString&) {
+        sawUnsupportedNotice = true;
+    });
+    ClipboardCapture capBig{};
+    capBig.sequenceNumber = 601;
+    capBig.status = ClipboardReadStatus::TooLarge;
+    capBig.textByteSize = 5 * 1024 * 1024;
+    coord.simulateClipboardCaptureForTest(std::move(capBig));
+    waitEvents(150);
+    CSG_EXPECT(sawUnsupportedNotice);
+
     coord.shutdown();
 }
 

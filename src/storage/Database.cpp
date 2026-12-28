@@ -292,6 +292,7 @@ bool Database::saveSettings(const policy::AppSettings& rawSettings) {
     general["language"] = QString::fromStdString(s.language);
 
     QJsonObject pol;
+    pol["protection_mode"] = (s.protectionMode == policy::ProtectionMode::CopyGuard) ? "copy" : "paste";
     pol["unknown_destination_is_external"] = s.unknownDestinationIsExternal;
     pol["warning_action"] = (s.warningAction == policy::PolicyAction::Confirm) ? "confirm" : "allow";
     pol["critical_action"] = (s.criticalAction == policy::PolicyAction::Confirm) ? "confirm" : "allow";
@@ -366,6 +367,9 @@ policy::AppSettings Database::loadSettings() {
                 s.showTrayNotifications = obj.value("show_tray_notifications").toBool(s.showTrayNotifications);
                 s.language = obj.value("language").toString(QString::fromStdString(s.language)).toStdString();
             } else if (key == "policy") {
+                s.protectionMode = (obj.value("protection_mode").toString("paste") == "copy")
+                                       ? policy::ProtectionMode::CopyGuard
+                                       : policy::ProtectionMode::PasteGuard;
                 s.unknownDestinationIsExternal = obj.value("unknown_destination_is_external").toBool(s.unknownDestinationIsExternal);
                 s.warningAction = (obj.value("warning_action").toString("confirm") == "allow")
                                       ? policy::PolicyAction::Allow

@@ -36,6 +36,13 @@ public:
 
     [[nodiscard]] static std::uint32_t currentSequenceNumber() noexcept;
 
+    // Used exclusively in CopyGuard mode to quarantine/restore flagged text.
+    [[nodiscard]] static bool clearClipboard(HWND ownerHwnd, std::uint32_t* outNewSequence = nullptr) noexcept;
+    [[nodiscard]] static bool setClipboardUtf8Text(
+        HWND ownerHwnd,
+        std::string_view utf8Text,
+        std::uint32_t* outNewSequence = nullptr) noexcept;
+
 private:
     static constexpr UINT_PTR kDebounceTimerId = 1;
     static constexpr UINT kDebounceMs = 30;

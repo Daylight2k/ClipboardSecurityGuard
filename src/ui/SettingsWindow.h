@@ -66,6 +66,8 @@ private:
     // General & Policy
     QLabel* languageLabel_ = nullptr;
     QComboBox* languageCombo_ = nullptr;
+    QLabel* protectionModeLabel_ = nullptr;
+    QComboBox* protectionModeCombo_ = nullptr;
     QCheckBox* startWithWindowsCheck_ = nullptr;
     QCheckBox* startMonitoringCheck_ = nullptr;
     QCheckBox* trayNotificationsCheck_ = nullptr;

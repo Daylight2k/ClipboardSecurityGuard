@@ -19,7 +19,8 @@ ConfirmationDialog::ConfirmationDialog(
       destination_(prompt.destination),
       remainingSeconds_(std::max(1, prompt.approvalTtlMs / 1000)) {
     const bool isCritical = prompt.prominent || prompt.snapshot.riskLevel == RiskLevel::Critical;
-    setWindowTitle(I18n::tr("confirm.title"));
+    const bool isCopy = prompt.isCopyGuard;
+    setWindowTitle(isCopy ? I18n::tr("confirm.copy_title") : I18n::tr("confirm.title"));
     setWindowIcon(I18n::createAppIcon());
     setMinimumWidth(600);
     setModal(true);
@@ -30,11 +31,10 @@ ConfirmationDialog::ConfirmationDialog(
 
     // Prominent alert banner matching the Windows 11 mockup
     const QString bannerPrefix = QString::fromUtf8("\xE2\x9A\xA0  ");
-    auto* banner = new QLabel(
-        bannerPrefix +
-        (isCritical ? I18n::tr("confirm.banner_critical") : I18n::tr("confirm.banner_warning"))
-            .arg(prompt.snapshot.riskScore),
-        this);
+    const QString bannerTemplate = isCopy
+        ? (isCritical ? I18n::tr("confirm.copy_banner_critical") : I18n::tr("confirm.copy_banner_warning"))
+        : (isCritical ? I18n::tr("confirm.banner_critical") : I18n::tr("confirm.banner_warning"));
+    auto* banner = new QLabel(bannerPrefix + bannerTemplate.arg(prompt.snapshot.riskScore), this);
     banner->setWordWrap(true);
     banner->setAccessibleName(banner->text());
     banner->setStyleSheet(
@@ -44,7 +44,9 @@ ConfirmationDialog::ConfirmationDialog(
     root->addWidget(banner);
 
     auto* subtitle = new QLabel(
-        isCritical ? I18n::tr("confirm.sub_critical") : I18n::tr("confirm.sub_warning"),
+        isCopy
+            ? (isCritical ? I18n::tr("confirm.copy_sub_critical") : I18n::tr("confirm.copy_sub_warning"))
+            : (isCritical ? I18n::tr("confirm.sub_critical") : I18n::tr("confirm.sub_warning")),
         this);
     subtitle->setWordWrap(true);
     subtitle->setStyleSheet("color: #1f2937; font-size: 13px;");
@@ -61,8 +63,9 @@ ConfirmationDialog::ConfirmationDialog(
                : "Could not resolve executable identity.");
 
     auto* metaLabel = new QLabel(
-        I18n::tr("confirm.dest_html")
-            .arg(destName.toHtmlEscaped(), destPath.toHtmlEscaped(), toString(prompt.shortcut)),
+        isCopy
+            ? I18n::tr("confirm.copy_src_html").arg(destName.toHtmlEscaped(), destPath.toHtmlEscaped())
+            : I18n::tr("confirm.dest_html").arg(destName.toHtmlEscaped(), destPath.toHtmlEscaped(), toString(prompt.shortcut)),
         this);
     metaLabel->setWordWrap(true);
     metaLabel->setTextFormat(Qt::RichText);
@@ -99,17 +102,18 @@ ConfirmationDialog::ConfirmationDialog(
     auto* btnRow = new QHBoxLayout();
     btnRow->setSpacing(10);
 
-    allowOnceBtn_ = new QPushButton(I18n::tr("confirm.btn_allow"), this);
+    allowOnceBtn_ = new QPushButton(isCopy ? I18n::tr("confirm.copy_btn_allow") : I18n::tr("confirm.btn_allow"), this);
     allowOnceBtn_->setAccessibleName(allowOnceBtn_->text());
 
-    cancelBtn_ = new QPushButton(I18n::tr("confirm.btn_cancel"), this);
+    cancelBtn_ = new QPushButton(isCopy ? I18n::tr("confirm.copy_btn_block") : I18n::tr("confirm.btn_cancel"), this);
     cancelBtn_->setObjectName("PrimaryButton");
     cancelBtn_->setAccessibleName(cancelBtn_->text());
     cancelBtn_->setDefault(true);
 
     trustBtn_ = new QPushButton(I18n::tr("confirm.btn_trust"), this);
     trustBtn_->setAccessibleName(trustBtn_->text());
-    trustBtn_->setEnabled(destination_.resolved && !destination_.normalizedPath.empty());
+    trustBtn_->setVisible(!isCopy);
+    trustBtn_->setEnabled(!isCopy && destination_.resolved && !destination_.normalizedPath.empty());
 
     btnRow->addWidget(allowOnceBtn_);
     btnRow->addWidget(cancelBtn_);

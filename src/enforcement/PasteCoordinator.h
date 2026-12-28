@@ -45,7 +45,8 @@ struct PendingPastePrompt {
     ClipboardSnapshot snapshot;
     ProcessIdentity destination;
     bool prominent = false;
-    int approvalTtlMs = 5000;
+    bool isCopyGuard = false;
+    int approvalTtlMs = 30000;
 };
 
 class PasteCoordinator : public QObject {
@@ -72,6 +73,8 @@ public:
 
     [[nodiscard]] policy::AppSettings settings() const;
     bool updateSettings(const policy::AppSettings& newSettings);
+    [[nodiscard]] policy::ProtectionMode protectionMode() const;
+    bool setProtectionMode(policy::ProtectionMode mode);
 
     [[nodiscard]] std::vector<policy::TrustedAppEntry> trustedApps() const;
     bool addTrustedApp(const std::wstring& exePath, const std::string& displayName, const std::string& note = {});
@@ -93,6 +96,7 @@ public:
 
 signals:
     void statusChanged(csg::enforcement::GuardStatus status, const QString& detail);
+    void protectionModeChanged(csg::policy::ProtectionMode mode);
     void snapshotAnalyzed(const csg::ClipboardSnapshot& snapshot);
     void confirmationRequested(const csg::enforcement::PendingPastePrompt& prompt);
     void confirmationInvalidated(std::uint64_t requestId, const QString& reason);
@@ -106,6 +110,8 @@ private:
         ClipboardSnapshot snapshot;
         ProcessIdentity destination;
         ApprovalToken token;
+        bool isCopyGuard = false;
+        std::string quarantinedUtf8; // Transient in-memory only for CopyGuard restore; scrubbed on resolve/exit.
     };
 
     void setStatus(GuardStatus status, const QString& detail);
@@ -146,6 +152,12 @@ private:
     mutable std::mutex statusMutex_;
     QString statusDetail_ = "Paused";
 
+    mutable std::mutex quarantineMutex_;
+    std::uint32_t pendingCopySeq_ = 0;
+    std::string pendingCopyUtf8_;
+    std::optional<ProcessIdentity> pendingCopySource_;
+    std::atomic<std::uint32_t> ignoredSelfSequence_{0};
+
     std::atomic<std::uint32_t> flaggedSequence_{0};
     std::atomic<bool> hookAvailable_{false};
     std::atomic<bool> monitoring_{false};
@@ -156,6 +168,7 @@ private:
 } // namespace csg::enforcement
 
 Q_DECLARE_METATYPE(csg::enforcement::GuardStatus)
+Q_DECLARE_METATYPE(csg::policy::ProtectionMode)
 Q_DECLARE_METATYPE(csg::ClipboardSnapshot)
 Q_DECLARE_METATYPE(csg::enforcement::PendingPastePrompt)
 Q_DECLARE_METATYPE(csg::storage::SecurityEventRecord)

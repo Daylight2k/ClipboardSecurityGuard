@@ -39,7 +39,9 @@ Monitor protection status, current clipboard risk level, daily detection counts,
   - Internal/private IP addresses, internal hostnames & intranet URLs
   - Confidential labels & custom keywords
   - Email addresses & phone numbers
-- **External Application Protection:** Lets you copy freely and paste normally into apps you trust. Flagged pastes into external apps require explicit confirmation.
+- **Two Protection Modes (Switchable Anytime):**
+  - **Paste Guard (Default):** Lets you copy freely and intercepts `Ctrl+V` / `Shift+Insert` into external (non-trusted) apps with a confirmation prompt.
+  - **Copy Guard:** Inspects and quarantines sensitive text immediately on copy (protecting against Right-Click -> Paste as well) and asks whether to restore or keep the clipboard cleared. *Note: Copy Guard only blocks text within the configured size limit; oversized text, files, and images are not blocked.*
 - **One-Time Safe Confirmation:** Each prompt lets you choose:
   - **Allow this paste once** (valid for 30 seconds by default; automatically invalidated if the clipboard or active window changes)
   - **Cancel paste** (keeps your clipboard intact without pasting)

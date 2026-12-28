@@ -180,6 +180,13 @@ void SettingsWindow::buildGeneralTab() {
     languageCombo_->setFocusPolicy(Qt::StrongFocus);
     languageCombo_->installEventFilter(noWheel);
 
+    protectionModeLabel_ = new QLabel(page);
+    protectionModeCombo_ = new QComboBox(page);
+    protectionModeCombo_->addItem("", static_cast<int>(policy::ProtectionMode::PasteGuard));
+    protectionModeCombo_->addItem("", static_cast<int>(policy::ProtectionMode::CopyGuard));
+    protectionModeCombo_->setFocusPolicy(Qt::StrongFocus);
+    protectionModeCombo_->installEventFilter(noWheel);
+
     startWithWindowsCheck_ = new QCheckBox(page);
     startMonitoringCheck_ = new QCheckBox(page);
     trayNotificationsCheck_ = new QCheckBox(page);
@@ -224,6 +231,7 @@ void SettingsWindow::buildGeneralTab() {
     warningMaxScoreSpin_->installEventFilter(noWheel);
 
     form->addRow(languageLabel_, languageCombo_);
+    form->addRow(protectionModeLabel_, protectionModeCombo_);
     form->addRow(startWithWindowsCheck_);
     form->addRow(startMonitoringCheck_);
     form->addRow(trayNotificationsCheck_);
@@ -397,6 +405,9 @@ void SettingsWindow::retranslateUi() {
     }
 
     languageLabel_->setText(I18n::tr("settings.lang_label"));
+    protectionModeLabel_->setText(I18n::tr("settings.protection_mode"));
+    protectionModeCombo_->setItemText(0, I18n::tr("mode.paste"));
+    protectionModeCombo_->setItemText(1, I18n::tr("mode.copy"));
     startWithWindowsCheck_->setText(I18n::tr("settings.start_win"));
     startMonitoringCheck_->setText(I18n::tr("settings.start_mon"));
     trayNotificationsCheck_->setText(I18n::tr("settings.tray_notif"));
@@ -467,6 +478,7 @@ void SettingsWindow::reloadFromCoordinator() {
 
     const int langIdx = languageCombo_->findData(QString::fromStdString(s.language));
     languageCombo_->setCurrentIndex(langIdx >= 0 ? langIdx : 0);
+    protectionModeCombo_->setCurrentIndex(s.protectionMode == policy::ProtectionMode::CopyGuard ? 1 : 0);
 
     startWithWindowsCheck_->setChecked(s.startWithWindows);
     startMonitoringCheck_->setChecked(s.startMonitoring);
@@ -653,7 +665,9 @@ void SettingsWindow::applyWindowsAutoStart(bool enabled) {
 void SettingsWindow::onSaveClicked() {
     policy::AppSettings s = coordinator_.settings();
 
+    const auto prevMode = s.protectionMode;
     s.language = languageCombo_->currentData().toString().toStdString();
+    s.protectionMode = static_cast<policy::ProtectionMode>(protectionModeCombo_->currentData().toInt());
     s.startWithWindows = startWithWindowsCheck_->isChecked();
     s.startMonitoring = startMonitoringCheck_->isChecked();
     s.showTrayNotifications = trayNotificationsCheck_->isChecked();
@@ -695,6 +709,14 @@ void SettingsWindow::onSaveClicked() {
         I18n::setLanguageCode(s.language);
         retranslateUi();
         emit languageChanged();
+        if (prevMode != policy::ProtectionMode::CopyGuard &&
+            s.protectionMode == policy::ProtectionMode::CopyGuard) {
+            const int maxMb = std::max(1, static_cast<int>(s.maxTextBytes / (1024 * 1024)));
+            QMessageBox::information(
+                this,
+                I18n::tr("mode.copy_notice_title"),
+                I18n::tr("mode.copy_notice_body").arg(maxMb));
+        }
         accept();
     } else {
         QMessageBox::critical(this, I18n::tr("status.error"), I18n::tr("settings.save_failed"));

@@ -11,6 +11,11 @@
 
 namespace csg::policy {
 
+enum class ProtectionMode {
+    PasteGuard = 0, // Allow copy, intercept Ctrl+V / Shift+Insert into external apps
+    CopyGuard = 1   // Intercept sensitive text immediately on copy (quarantine until confirmed)
+};
+
 enum class PolicyAction {
     Allow = 0,
     Confirm = 1
@@ -31,6 +36,7 @@ struct AppSettings {
     std::string language = "en"; // "en", "vi", "ko"
 
     // Policy
+    ProtectionMode protectionMode = ProtectionMode::PasteGuard;
     bool unknownDestinationIsExternal = true;
     PolicyAction warningAction = PolicyAction::Confirm;
     PolicyAction criticalAction = PolicyAction::Confirm;

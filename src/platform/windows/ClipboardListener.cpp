@@ -137,6 +137,69 @@ std::uint32_t ClipboardListener::currentSequenceNumber() noexcept {
     return static_cast<std::uint32_t>(::GetClipboardSequenceNumber());
 }
 
+bool ClipboardListener::clearClipboard(HWND ownerHwnd, std::uint32_t* outNewSequence) noexcept {
+    ClipboardOpenGuard guard(ownerHwnd);
+    if (!guard) {
+        return false;
+    }
+    const bool ok = (::EmptyClipboard() != FALSE);
+    if (ok && outNewSequence != nullptr) {
+        *outNewSequence = currentSequenceNumber();
+    }
+    return ok;
+}
+
+bool ClipboardListener::setClipboardUtf8Text(
+    HWND ownerHwnd,
+    std::string_view utf8Text,
+    std::uint32_t* outNewSequence) noexcept {
+    if (utf8Text.empty()) {
+        return clearClipboard(ownerHwnd, outNewSequence);
+    }
+
+    const int wideLen = ::MultiByteToWideChar(
+        CP_UTF8, 0, utf8Text.data(), static_cast<int>(utf8Text.size()), nullptr, 0);
+    if (wideLen <= 0) {
+        return false;
+    }
+
+    HGLOBAL hMem = ::GlobalAlloc(GMEM_MOVEABLE, static_cast<SIZE_T>(wideLen + 1) * sizeof(wchar_t));
+    if (hMem == nullptr) {
+        return false;
+    }
+
+    {
+        GlobalLockGuard lock(hMem);
+        if (!lock) {
+            ::GlobalFree(hMem);
+            return false;
+        }
+        auto* dst = const_cast<wchar_t*>(static_cast<const wchar_t*>(lock.data()));
+        ::MultiByteToWideChar(
+            CP_UTF8, 0, utf8Text.data(), static_cast<int>(utf8Text.size()), dst, wideLen);
+        dst[wideLen] = L'\0';
+    }
+
+    ClipboardOpenGuard guard(ownerHwnd);
+    if (!guard) {
+        ::GlobalFree(hMem);
+        return false;
+    }
+    if (::EmptyClipboard() == FALSE) {
+        ::GlobalFree(hMem);
+        return false;
+    }
+    if (::SetClipboardData(CF_UNICODETEXT, hMem) == nullptr) {
+        ::GlobalFree(hMem);
+        return false;
+    }
+    // Ownership of hMem transferred to the OS clipboard on success.
+    if (outNewSequence != nullptr) {
+        *outNewSequence = currentSequenceNumber();
+    }
+    return true;
+}
+
 ClipboardCapture ClipboardListener::readCurrentClipboard(HWND ownerHwnd, std::size_t maxTextBytes) {
     ClipboardCapture capture{};
     capture.sequenceNumber = currentSequenceNumber();

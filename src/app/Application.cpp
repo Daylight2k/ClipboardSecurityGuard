@@ -42,6 +42,8 @@ bool Application::start(bool showDashboardOnLaunch) {
             tray_.get(), &ui::TrayController::updateStatus);
     connect(coordinator_.get(), &enforcement::PasteCoordinator::statusChanged,
             dashboard_.get(), &ui::DashboardWindow::updateStatus);
+    connect(coordinator_.get(), &enforcement::PasteCoordinator::protectionModeChanged,
+            dashboard_.get(), &ui::DashboardWindow::updateProtectionMode);
     connect(coordinator_.get(), &enforcement::PasteCoordinator::snapshotAnalyzed,
             this, &Application::onSnapshotAnalyzed);
     connect(coordinator_.get(), &enforcement::PasteCoordinator::confirmationRequested,
@@ -72,6 +74,18 @@ bool Application::start(bool showDashboardOnLaunch) {
     });
 
     connect(dashboard_.get(), &ui::DashboardWindow::toggleMonitoringRequested, this, &Application::onToggleMonitoring);
+    connect(dashboard_.get(), &ui::DashboardWindow::protectionModeSelected, this, [this](policy::ProtectionMode mode) {
+        if (!coordinator_) return;
+        const auto prev = coordinator_->protectionMode();
+        coordinator_->setProtectionMode(mode);
+        if (prev != policy::ProtectionMode::CopyGuard && mode == policy::ProtectionMode::CopyGuard) {
+            const int maxMb = std::max(1, static_cast<int>(coordinator_->settings().maxTextBytes / (1024 * 1024)));
+            QMessageBox::information(
+                dashboard_.get(),
+                ui::I18n::tr("mode.copy_notice_title"),
+                ui::I18n::tr("mode.copy_notice_body").arg(maxMb));
+        }
+    });
     connect(dashboard_.get(), &ui::DashboardWindow::openTrustedAppsRequested, this, [this]() {
         settings_->openTab(1);
     });

@@ -57,6 +57,7 @@ PasteCoordinator::PasteCoordinator(storage::Database& database, QObject* parent)
       db_(database),
       eventRepo_(database) {
     qRegisterMetaType<GuardStatus>();
+    qRegisterMetaType<policy::ProtectionMode>();
     qRegisterMetaType<ClipboardSnapshot>();
     qRegisterMetaType<PendingPastePrompt>();
     qRegisterMetaType<storage::SecurityEventRecord>();
@@ -90,13 +91,20 @@ void PasteCoordinator::initialize(bool installWin32Hooks) {
 }
 
 void PasteCoordinator::shutdown() {
-    // Cancel any pending approval cleanly on exit; never replay paste.
+    // Cancel any pending approval cleanly on exit; never replay paste and scrub quarantine buffer.
     {
         std::lock_guard lock(pendingMutex_);
         if (pendingRequest_.has_value()) {
             pendingRequest_->token.invalidate();
+            ClipboardSnapshotService::secureErase(pendingRequest_->quarantinedUtf8);
             pendingRequest_.reset();
         }
+    }
+    {
+        std::lock_guard lock(quarantineMutex_);
+        ClipboardSnapshotService::secureErase(pendingCopyUtf8_);
+        pendingCopySeq_ = 0;
+        pendingCopySource_.reset();
     }
     promptOpen_.store(false, std::memory_order_release);
     pauseMonitoring();
@@ -205,6 +213,7 @@ bool PasteCoordinator::updateSettings(const policy::AppSettings& newSettings) {
     policy::AppSettings validated = newSettings;
     validated.validate();
 
+    const policy::ProtectionMode oldMode = protectionMode();
     if (!db_.saveSettings(validated)) {
         return false;
     }
@@ -217,7 +226,26 @@ bool PasteCoordinator::updateSettings(const policy::AppSettings& newSettings) {
     if (validated.historyEnabled && validated.retentionDays > 0) {
         eventRepo_.applyRetention(validated.retentionDays);
     }
+    if (oldMode != validated.protectionMode) {
+        QMetaObject::invokeMethod(this, [this, mode = validated.protectionMode]() {
+            emit protectionModeChanged(mode);
+        }, Qt::QueuedConnection);
+    }
     return true;
+}
+
+policy::ProtectionMode PasteCoordinator::protectionMode() const {
+    std::lock_guard lock(engineMutex_);
+    return policyEngine_.settings().protectionMode;
+}
+
+bool PasteCoordinator::setProtectionMode(policy::ProtectionMode mode) {
+    policy::AppSettings s = settings();
+    if (s.protectionMode == mode) {
+        return true;
+    }
+    s.protectionMode = mode;
+    return updateSettings(s);
 }
 
 std::vector<policy::TrustedAppEntry> PasteCoordinator::trustedApps() const {
@@ -318,10 +346,18 @@ void PasteCoordinator::setStatus(GuardStatus status, const QString& detail) {
 }
 
 void PasteCoordinator::handleClipboardCapture(ClipboardCapture&& capture) {
-    // If clipboard changed while a confirmation prompt is open, invalidate it immediately!
+    // Ignore clipboard updates caused by our own CopyGuard clear/restore operations.
+    const std::uint32_t ignoredSeq = ignoredSelfSequence_.load(std::memory_order_acquire);
+    if (ignoredSeq != 0 && capture.sequenceNumber == ignoredSeq) {
+        ignoredSelfSequence_.store(0, std::memory_order_release);
+        ClipboardSnapshotService::secureErase(capture.utf8Text);
+        return;
+    }
+
+    // If clipboard changed while a PasteGuard confirmation prompt is open, invalidate it immediately!
     {
         std::lock_guard lock(pendingMutex_);
-        if (pendingRequest_.has_value() &&
+        if (pendingRequest_.has_value() && !pendingRequest_->isCopyGuard &&
             pendingRequest_->snapshot.sequenceNumber != capture.sequenceNumber) {
             const std::uint64_t reqId = pendingRequest_->requestId;
             pendingRequest_->token.invalidate();
@@ -331,6 +367,21 @@ void PasteCoordinator::handleClipboardCapture(ClipboardCapture&& capture) {
                 emit confirmationInvalidated(reqId, "Clipboard content changed while confirmation was pending.");
             }, Qt::QueuedConnection);
         }
+    }
+
+    // In CopyGuard mode, hold a transient in-memory copy of text so we can quarantine & restore on approval.
+    if (protectionMode() == policy::ProtectionMode::CopyGuard &&
+        capture.status == ClipboardReadStatus::Ok && !capture.utf8Text.empty()) {
+        std::lock_guard lock(quarantineMutex_);
+        ClipboardSnapshotService::secureErase(pendingCopyUtf8_);
+        pendingCopySeq_ = capture.sequenceNumber;
+        pendingCopyUtf8_ = capture.utf8Text;
+        pendingCopySource_ = capture.sourceProcess;
+    } else {
+        std::lock_guard lock(quarantineMutex_);
+        ClipboardSnapshotService::secureErase(pendingCopyUtf8_);
+        pendingCopySeq_ = 0;
+        pendingCopySource_.reset();
     }
 
     analysisWorker_.submit(std::move(capture));
@@ -344,6 +395,21 @@ void PasteCoordinator::handleAnalysisCompleted(ClipboardSnapshot&& snapshot) {
     }
     flaggedSequence_.store(flagged ? snapshot.sequenceNumber : 0, std::memory_order_release);
 
+    std::string quarantinedText;
+    std::optional<ProcessIdentity> copySource;
+    {
+        std::lock_guard lock(quarantineMutex_);
+        if (pendingCopySeq_ == snapshot.sequenceNumber && !pendingCopyUtf8_.empty()) {
+            if (flagged && protectionMode() == policy::ProtectionMode::CopyGuard) {
+                quarantinedText = std::move(pendingCopyUtf8_);
+                copySource = pendingCopySource_;
+            }
+            ClipboardSnapshotService::secureErase(pendingCopyUtf8_);
+            pendingCopySeq_ = 0;
+            pendingCopySource_.reset();
+        }
+    }
+
     Logger::instance().info(
         "PasteCoordinator",
         "Clipboard analyzed: seq=" + std::to_string(snapshot.sequenceNumber) +
@@ -351,18 +417,97 @@ void PasteCoordinator::handleAnalysisCompleted(ClipboardSnapshot&& snapshot) {
         " score=" + std::to_string(snapshot.riskScore) +
         " findings=" + std::to_string(snapshot.findings.size()));
 
-    // Marshal SQLite event recording & UI signal onto the Qt thread that owns QSqlDatabase.
-    QMetaObject::invokeMethod(this, [this, snap = std::move(snapshot), flagged]() {
-        if (flagged) {
-            ProcessIdentity emptyDest{};
-            recordEvent(snap, emptyDest, "clipboard_analyzed", "flagged", EnforcementStatus::Allowed);
-        }
-        emit snapshotAnalyzed(snap);
-    }, Qt::QueuedConnection);
+    // Marshal SQLite event recording, CopyGuard quarantine, & UI signal onto the Qt thread.
+    QMetaObject::invokeMethod(
+        this,
+        [this, snap = std::move(snapshot), flagged, qText = std::move(quarantinedText), copySource]() mutable {
+            if (flagged) {
+                ProcessIdentity emptyDest{};
+                recordEvent(snap, emptyDest, "clipboard_analyzed", "flagged", EnforcementStatus::Allowed);
+            }
+            emit snapshotAnalyzed(snap);
+
+            if (protectionMode() != policy::ProtectionMode::CopyGuard) {
+                ClipboardSnapshotService::secureErase(qText);
+                return;
+            }
+
+            // CopyGuard: cannot block oversized or non-text payloads; never clear them.
+            if (snap.readStatus == ClipboardReadStatus::TooLarge ||
+                snap.readStatus == ClipboardReadStatus::UnsupportedFormatOnly) {
+                ClipboardSnapshotService::secureErase(qText);
+                emit monitorOnlyAlert(
+                    "Copy Guard — Unsupported / Too Large",
+                    "Copy Guard only inspects supported text within the configured size limit. "
+                    "Oversized text, files, and images are not blocked.");
+                return;
+            }
+
+            if (!flagged || qText.empty()) {
+                ClipboardSnapshotService::secureErase(qText);
+                return;
+            }
+
+            // Check policy for Warning / Critical action
+            const auto cfg = settings();
+            const bool isCritical = (snap.riskLevel == RiskLevel::Critical);
+            const auto action = isCritical ? cfg.criticalAction : cfg.warningAction;
+            if (action == policy::PolicyAction::Allow) {
+                ClipboardSnapshotService::secureErase(qText);
+                return;
+            }
+
+            // Quarantine: clear OS clipboard immediately so neither Ctrl+V nor Right-Click Paste can leak it.
+            if (win32HooksEnabled_) {
+                std::uint32_t clearedSeq = 0;
+                if (platform::win::ClipboardListener::clearClipboard(clipboardListener_.hwnd(), &clearedSeq)) {
+                    ignoredSelfSequence_.store(clearedSeq, std::memory_order_release);
+                }
+            }
+
+            const std::uint64_t reqId = nextRequestId_.fetch_add(1, std::memory_order_relaxed);
+            ProcessIdentity src = copySource.value_or(ProcessIdentity{});
+
+            PendingRequestState state{};
+            state.requestId = reqId;
+            state.snapshot = snap;
+            state.destination = src;
+            state.isCopyGuard = true;
+            state.quarantinedUtf8 = std::move(qText);
+            state.token = ApprovalToken(
+                ApprovalContext{snap.sequenceNumber, snap.contentHash, src.processId, src.normalizedPath, src.windowHandle},
+                ApprovalToken::Clock::now(),
+                std::chrono::milliseconds{cfg.approvalTtlMs});
+
+            {
+                std::lock_guard lock(pendingMutex_);
+                if (pendingRequest_.has_value()) {
+                    ClipboardSnapshotService::secureErase(pendingRequest_->quarantinedUtf8);
+                }
+                pendingRequest_ = std::move(state);
+            }
+            promptOpen_.store(true, std::memory_order_release);
+
+            PendingPastePrompt prompt{};
+            prompt.requestId = reqId;
+            prompt.snapshot = snap;
+            prompt.destination = src;
+            prompt.prominent = isCritical;
+            prompt.isCopyGuard = true;
+            prompt.approvalTtlMs = cfg.approvalTtlMs;
+
+            emit confirmationRequested(prompt);
+        },
+        Qt::QueuedConnection);
 }
 
 bool PasteCoordinator::handleHookPasteIntent(const platform::win::PasteIntentEvent& evt) {
     if (!monitoring_.load(std::memory_order_acquire)) {
+        return false;
+    }
+
+    // In CopyGuard mode, protection happens at copy time; do not double-prompt on paste.
+    if (protectionMode() == policy::ProtectionMode::CopyGuard) {
         return false;
     }
 
@@ -480,6 +625,38 @@ void PasteCoordinator::resolveConfirmation(std::uint64_t requestId, Confirmation
         pendingRequest_.reset();
     }
     promptOpen_.store(false, std::memory_order_release);
+
+    // Handle CopyGuard quarantine decision
+    if (state->isCopyGuard) {
+        struct QuarantineScrubber {
+            std::string& buf;
+            ~QuarantineScrubber() { ClipboardSnapshotService::secureErase(buf); }
+        } scrubber{state->quarantinedUtf8};
+
+        if (choice == ConfirmationChoice::Cancel) {
+            state->token.invalidate();
+            recordEvent(state->snapshot, state->destination, "copy_attempt", "copy_blocked", EnforcementStatus::CancelledByUser);
+            return;
+        }
+
+        if (choice == ConfirmationChoice::TrustAndAllowOnce && !state->destination.isUnknown()) {
+            addTrustedApp(
+                state->destination.executablePath,
+                wideToUtf8Lossy(state->destination.executableName),
+                "Trusted from Copy Guard prompt");
+        }
+
+        if (win32HooksEnabled_ && !state->quarantinedUtf8.empty()) {
+            std::uint32_t restoredSeq = 0;
+            if (platform::win::ClipboardListener::setClipboardUtf8Text(
+                    clipboardListener_.hwnd(), state->quarantinedUtf8, &restoredSeq)) {
+                ignoredSelfSequence_.store(restoredSeq, std::memory_order_release);
+            }
+        }
+
+        recordEvent(state->snapshot, state->destination, "copy_attempt", "copy_allowed_once", EnforcementStatus::ApprovedReplayed);
+        return;
+    }
 
     HWND targetHwnd = reinterpret_cast<HWND>(state->destination.windowHandle);
 

@@ -35,6 +35,43 @@ const std::unordered_map<std::string_view, Entry>& table() {
         {"status.paused", {"PAUSED", "TẠM DỪNG", "일시 중지"}},
         {"status.degraded", {"DEGRADED", "GIẢM CẤP", "제한 모드"}},
         {"status.error", {"ERROR", "LỖI", "오류"}},
+        {"status.detail_monitoring_paste", {
+            "Paste Guard active — protects Ctrl+V and Shift+Insert into external apps",
+            "Đang bảo vệ Chặn dán — kiểm tra Ctrl+V và Shift+Insert vào ứng dụng ngoài",
+            "붙여넣기 차단 활성 — 외부 앱의 Ctrl+V 및 Shift+Insert 보호"}},
+        {"status.detail_monitoring_copy", {
+            "Copy Guard active — blocks sensitive text on copy (text only, oversized files/text not blocked)",
+            "Đang bảo vệ Chặn copy — chặn văn bản nhạy cảm ngay khi sao chép (chỉ chặn text, không chặn file quá lớn)",
+            "복사 차단 활성 — 민감한 텍스트 복사 시 즉시 차단 (텍스트 전용, 대용량 파일 제외)"}},
+        {"status.detail_paused", {
+            "Monitoring is paused",
+            "Giám sát đang tạm dừng",
+            "모니터링이 일시 중지되었습니다"}},
+        {"status.detail_degraded", {
+            "Degraded / Monitor-Only: keyboard hook unavailable",
+            "Giảm cấp / Chỉ theo dõi: không thể cài đặt hook bàn phím",
+            "제한 모드 / 모니터링 전용: 키보드 훅을 사용할 수 없습니다"}},
+        {"status.detail_error", {
+            "Clipboard listener error — click Retry to restart monitoring",
+            "Lỗi bộ lắng nghe clipboard — bấm Thử lại để khởi động giám sát",
+            "클립보드 리스너 오류 — 다시 시도를 클릭해 모니터링을 재시작하세요"}},
+
+        // Protection modes
+        {"mode.label", {"Mode:", "Chế độ:", "모드:"}},
+        {"mode.paste", {"Paste Guard", "Chặn dán (Paste)", "붙여넣기 차단"}},
+        {"mode.copy", {"Copy Guard", "Chặn copy (Copy)", "복사 차단"}},
+        {"mode.copy_notice_title", {
+            "Copy Guard Mode Enabled",
+            "Đã bật chế độ Chặn copy",
+            "복사 차단 모드 활성화"}},
+        {"mode.copy_notice_body", {
+            "Copy Guard inspects and quarantines sensitive text immediately when copied (also protecting against Right-Click -> Paste).\n\nNote: Copy Guard ONLY blocks text within the configured size limit (%1 MB). Oversized text, files, and images cannot be blocked.",
+            "Chế độ Chặn copy sẽ kiểm tra và tạm giữ văn bản nhạy cảm ngay lúc bạn sao chép (ngăn được cả dán bằng Chuột phải -> Paste).\n\nLưu ý: Chế độ này CHỈ chặn văn bản trong giới hạn kích thước đã cấu hình (%1 MB). Không thể chặn file, hình ảnh hoặc văn bản quá lớn.",
+            "복사 차단 모드는 민감한 텍스트를 복사하는 즉시 검사하여 격리합니다 (우클릭 붙여넣기도 보호).\n\n참고: 설정된 크기 제한(%1 MB) 이내의 텍스트만 차단하며, 대용량 텍스트·파일·이미지는 차단할 수 없습니다."}},
+        {"settings.protection_mode", {
+            "Protection mode:",
+            "Chế độ bảo vệ:",
+            "보호 모드:"}},
 
         // Tray
         {"tray.open_dashboard", {"Open Dashboard", "Mở Bảng điều khiển", "대시보드 열기"}},
@@ -85,8 +122,31 @@ const std::unordered_map<std::string_view, Entry>& table() {
         {"hist.clear_title", {"Clear Event History", "Xóa lịch sử sự kiện", "이벤트 기록 지우기"}},
         {"hist.clear_confirm", {"Delete all recorded redacted security events?", "Xóa toàn bộ lịch sử sự kiện bảo mật đã lưu?", "저장된 모든 보안 이벤트 기록을 삭제하시겠습니까?"}},
 
-        // Confirmation Dialog
+        // Confirmation Dialog (Paste & Copy)
         {"confirm.title", {"Clipboard Security Guard — Confirm Paste", "Clipboard Security Guard — Xác nhận dán (Paste)", "Clipboard Security Guard — 붙여넣기 확인"}},
+        {"confirm.copy_title", {"Clipboard Security Guard — Confirm Copy", "Clipboard Security Guard — Xác nhận sao chép (Copy)", "Clipboard Security Guard — 복사 확인"}},
+        {"confirm.copy_banner_critical", {
+            "CRITICAL — Sensitive text copied and quarantined (Risk Score: %1 / 100)",
+            "NGUY HIỂM — Đã chặn nội dung nhạy cảm vừa sao chép (Điểm rủi ro: %1 / 100)",
+            "치명적 — 민감한 텍스트 복사가 차단 및 격리됨 (위험 점수: %1 / 100)"}},
+        {"confirm.copy_banner_warning", {
+            "WARNING — Possibly sensitive text copied and quarantined (Risk Score: %1 / 100)",
+            "CẢNH BÁO — Đã tạm giữ nội dung có thể nhạy cảm vừa sao chép (Điểm rủi ro: %1 / 100)",
+            "경고 — 민감할 수 있는 텍스트 복사가 격리됨 (위험 점수: %1 / 100)"}},
+        {"confirm.copy_sub_critical", {
+            "Clipboard has been cleared temporarily so it cannot be pasted (including via Right-Click -> Paste). Choose whether to allow keeping this text in your clipboard or block it.",
+            "Clipboard đã được tạm xóa để tránh dán nhầm (kể cả bằng Chuột phải -> Paste). Hãy chọn cho phép khôi phục lại vào Clipboard hoặc chặn hoàn toàn.",
+            "우클릭 붙여넣기를 포함한 실수 유출을 막기 위해 클립보드를 임시로 비웠습니다. 클립보드에 복원할지 차단할지 선택하세요."}},
+        {"confirm.copy_sub_warning", {
+            "Clipboard has been cleared temporarily because internal or identifying information was detected. Choose whether to restore it to your clipboard or keep it blocked.",
+            "Clipboard đã được tạm xóa do phát hiện thông tin nội bộ hoặc định danh. Hãy chọn khôi phục lại vào Clipboard hoặc tiếp tục chặn.",
+            "내부 정보 또는 식별 정보가 감지되어 클립보드를 임시로 비웠습니다. 클립보드에 복원할지 차단할지 선택하세요."}},
+        {"confirm.copy_src_html", {
+            "<b>Source App:</b> %1<br><b>Executable:</b> %2<br><b>Mode:</b> Copy Guard (text only)",
+            "<b>Ứng dụng nguồn:</b> %1<br><b>Tệp thực thi:</b> %2<br><b>Chế độ:</b> Chặn copy (chỉ văn bản)",
+            "<b>원본 앱:</b> %1<br><b>실행 파일:</b> %2<br><b>모드:</b> 복사 차단 (텍스트 전용)"}},
+        {"confirm.copy_btn_allow", {"Allow & Restore to Clipboard", "Cho phép giữ trong Clipboard", "허용 및 클립보드 복원"}},
+        {"confirm.copy_btn_block", {"Block & Keep Cleared", "Chặn & Xóa khỏi Clipboard", "차단 및 비우기 유지"}},
         {"confirm.banner_critical", {
             "CRITICAL — Sensitive content may be pasted (Risk Score: %1 / 100)",
             "NGUY HIỂM — Nội dung nhạy cảm sắp được dán (Điểm rủi ro: %1 / 100)",
