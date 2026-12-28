@@ -8,7 +8,7 @@ namespace csg::constants {
 
 inline constexpr const char* kAppName = "ClipboardSecurityGuard";
 inline constexpr const wchar_t* kAppNameW = L"ClipboardSecurityGuard";
-inline constexpr const char* kAppVersion = "0.2.0";
+inline constexpr const char* kAppVersion = "0.3.0";
 
 inline constexpr std::size_t kDefaultMaxTextBytes = 1024 * 1024; // 1 MiB
 inline constexpr int kDefaultSafeMaxScore = 29;
