@@ -535,6 +535,8 @@ std::vector<Finding> RuleEngine::analyze(std::string_view text, const CancelToke
             if (marker.empty()) continue;
             const std::string upMarker = toUpperAscii(marker);
             if (upper.find(upMarker) != std::string::npos) {
+                const auto effSev = config_.effectiveSeverity("SOURCE_CONFIDENTIAL_MARKER", FindingSeverity::Warning);
+                const int score = (effSev == FindingSeverity::Critical) ? 85 : 55;
                 addFinding(
                     "SOURCE_CONFIDENTIAL_MARKER",
                     "confidential_marker",
@@ -542,7 +544,7 @@ std::vector<Finding> RuleEngine::analyze(std::string_view text, const CancelToke
                     marker,
                     FindingSeverity::Warning,
                     FindingConfidence::Medium,
-                    55);
+                    score);
                 break;
             }
         }

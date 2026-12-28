@@ -45,7 +45,7 @@ QString vectorToLines(const std::vector<std::string>& items) {
 SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidget* parent)
     : QDialog(parent), coordinator_(coordinator) {
     setWindowIcon(I18n::createAppIcon());
-    resize(820, 580);
+    resize(920, 620);
 
     auto* root = new QVBoxLayout(this);
     tabs_ = new QTabWidget(this);
@@ -146,6 +146,9 @@ void SettingsWindow::buildTrustedAppsTab() {
     layout->addWidget(trustedWarnLabel_);
 
     trustedAppsTable_ = new QTableWidget(0, 4, page);
+    trustedAppsTable_->verticalHeader()->setVisible(false);
+    trustedAppsTable_->verticalHeader()->setDefaultSectionSize(38);
+    trustedAppsTable_->setShowGrid(false);
     trustedAppsTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     trustedAppsTable_->horizontalHeader()->setStretchLastSection(true);
     trustedAppsTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -171,8 +174,17 @@ void SettingsWindow::buildRulesTab() {
     auto* layout = new QVBoxLayout(page);
 
     rulesTable_ = new QTableWidget(0, 4, page);
-    rulesTable_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
-    rulesTable_->horizontalHeader()->setStretchLastSection(true);
+    rulesTable_->verticalHeader()->setVisible(false);
+    rulesTable_->verticalHeader()->setDefaultSectionSize(42);
+    rulesTable_->setShowGrid(false);
+    rulesTable_->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    rulesTable_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Fixed);
+    rulesTable_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    rulesTable_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
+    rulesTable_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
+    rulesTable_->setColumnWidth(0, 52);
+    rulesTable_->setColumnWidth(2, 132);
+    rulesTable_->setSelectionMode(QAbstractItemView::NoSelection);
     rulesTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(rulesTable_);
 
@@ -182,6 +194,7 @@ void SettingsWindow::buildRulesTab() {
 void SettingsWindow::buildDomainsTab() {
     auto* page = new QWidget(this);
     auto* form = new QFormLayout(page);
+    form->setSpacing(12);
 
     dnsSuffixesLabel_ = new QLabel(page);
     dnsSuffixesEdit_ = new QPlainTextEdit(page);
@@ -191,9 +204,14 @@ void SettingsWindow::buildDomainsTab() {
     internalDomainsEdit_ = new QPlainTextEdit(page);
     internalDomainsEdit_->setMaximumHeight(85);
 
+    confidentialSeverityLabel_ = new QLabel(page);
+    confidentialSeverityCombo_ = new QComboBox(page);
+    confidentialSeverityCombo_->addItems({"", ""});
+    confidentialSeverityCombo_->setMinimumWidth(160);
+
     confidentialMarkersLabel_ = new QLabel(page);
     confidentialMarkersEdit_ = new QPlainTextEdit(page);
-    confidentialMarkersEdit_->setMaximumHeight(85);
+    confidentialMarkersEdit_->setMaximumHeight(90);
 
     repoPathsLabel_ = new QLabel(page);
     repoPathsEdit_ = new QPlainTextEdit(page);
@@ -201,6 +219,7 @@ void SettingsWindow::buildDomainsTab() {
 
     form->addRow(dnsSuffixesLabel_, dnsSuffixesEdit_);
     form->addRow(internalDomainsLabel_, internalDomainsEdit_);
+    form->addRow(confidentialSeverityLabel_, confidentialSeverityCombo_);
     form->addRow(confidentialMarkersLabel_, confidentialMarkersEdit_);
     form->addRow(repoPathsLabel_, repoPathsEdit_);
 
@@ -309,6 +328,9 @@ void SettingsWindow::retranslateUi() {
 
     dnsSuffixesLabel_->setText(I18n::tr("settings.dns_suffixes"));
     internalDomainsLabel_->setText(I18n::tr("settings.int_domains"));
+    confidentialSeverityLabel_->setText(I18n::tr("settings.conf_severity"));
+    confidentialSeverityCombo_->setItemText(0, I18n::tr("severity.warning"));
+    confidentialSeverityCombo_->setItemText(1, I18n::tr("severity.critical"));
     confidentialMarkersLabel_->setText(I18n::tr("settings.conf_markers"));
     repoPathsLabel_->setText(I18n::tr("settings.repo_paths"));
 
@@ -355,6 +377,8 @@ void SettingsWindow::reloadFromCoordinator() {
 
     dnsSuffixesEdit_->setPlainText(vectorToLines(s.ruleConfig.internalDnsSuffixes));
     internalDomainsEdit_->setPlainText(vectorToLines(s.ruleConfig.internalDomains));
+    const auto markerSev = s.ruleConfig.effectiveSeverity("SOURCE_CONFIDENTIAL_MARKER", FindingSeverity::Warning);
+    confidentialSeverityCombo_->setCurrentIndex(markerSev == FindingSeverity::Critical ? 1 : 0);
     confidentialMarkersEdit_->setPlainText(vectorToLines(s.ruleConfig.confidentialMarkers));
     repoPathsEdit_->setPlainText(vectorToLines(s.ruleConfig.codeRepositoryPaths));
 
@@ -367,19 +391,49 @@ void SettingsWindow::reloadFromCoordinator() {
     for (int i = 0; i < static_cast<int>(catalog.size()); ++i) {
         const auto& rule = catalog[static_cast<std::size_t>(i)];
 
-        auto* enCheck = new QCheckBox(rulesTable_);
+        auto* checkWrap = new QWidget(rulesTable_);
+        checkWrap->setStyleSheet("background: transparent;");
+        auto* checkLay = new QHBoxLayout(checkWrap);
+        checkLay->setContentsMargins(0, 0, 0, 0);
+        checkLay->setAlignment(Qt::AlignCenter);
+        auto* enCheck = new QCheckBox(checkWrap);
         enCheck->setChecked(s.ruleConfig.isRuleEnabled(rule.ruleId, rule.enabledByDefault));
-        rulesTable_->setCellWidget(i, 0, enCheck);
+        checkLay->addWidget(enCheck);
+        rulesTable_->setCellWidget(i, 0, checkWrap);
 
         rulesTable_->setItem(i, 1, new QTableWidgetItem(QString::fromStdString(rule.ruleId)));
 
-        auto* sevCombo = new QComboBox(rulesTable_);
-        sevCombo->addItems({"Warning", "Critical"});
+        auto* comboWrap = new QWidget(rulesTable_);
+        comboWrap->setStyleSheet("background: transparent;");
+        auto* comboLay = new QHBoxLayout(comboWrap);
+        comboLay->setContentsMargins(4, 4, 4, 4);
+        auto* sevCombo = new QComboBox(comboWrap);
+        sevCombo->addItems({I18n::tr("severity.warning"), I18n::tr("severity.critical")});
+        sevCombo->setMinimumHeight(26);
+        sevCombo->setMinimumWidth(112);
         const auto effSev = s.ruleConfig.effectiveSeverity(rule.ruleId, rule.defaultSeverity);
         sevCombo->setCurrentIndex(effSev == FindingSeverity::Critical ? 1 : 0);
-        rulesTable_->setCellWidget(i, 2, sevCombo);
+        if (rule.ruleId == "SOURCE_CONFIDENTIAL_MARKER") {
+            connect(sevCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
+                if (confidentialSeverityCombo_->currentIndex() != index) {
+                    confidentialSeverityCombo_->setCurrentIndex(index);
+                }
+            });
+            connect(confidentialSeverityCombo_, &QComboBox::currentIndexChanged, sevCombo, [sevCombo](int index) {
+                if (sevCombo->currentIndex() != index) {
+                    sevCombo->setCurrentIndex(index);
+                }
+            });
+        }
+        comboLay->addWidget(sevCombo);
+        rulesTable_->setCellWidget(i, 2, comboWrap);
 
-        rulesTable_->setItem(i, 3, new QTableWidgetItem(QString::fromStdString(rule.description)));
+        const std::string descKey = "rule.desc." + rule.ruleId;
+        const QString translatedDesc = I18n::tr(descKey.c_str());
+        rulesTable_->setItem(i, 3, new QTableWidgetItem(
+            translatedDesc == QString::fromStdString(descKey)
+                ? QString::fromStdString(rule.description)
+                : translatedDesc));
     }
 
     refreshTrustedAppsTable();
@@ -524,8 +578,10 @@ void SettingsWindow::onSaveClicked() {
 
     for (int i = 0; i < rulesTable_->rowCount(); ++i) {
         auto* idItem = rulesTable_->item(i, 1);
-        auto* enCheck = qobject_cast<QCheckBox*>(rulesTable_->cellWidget(i, 0));
-        auto* sevCombo = qobject_cast<QComboBox*>(rulesTable_->cellWidget(i, 2));
+        auto* checkWrap = rulesTable_->cellWidget(i, 0);
+        auto* comboWrap = rulesTable_->cellWidget(i, 2);
+        auto* enCheck = checkWrap ? checkWrap->findChild<QCheckBox*>() : nullptr;
+        auto* sevCombo = comboWrap ? comboWrap->findChild<QComboBox*>() : nullptr;
         if (idItem && enCheck && sevCombo) {
             const std::string id = idItem->text().toStdString();
             s.ruleConfig.ruleEnabled[id] = enCheck->isChecked();
@@ -533,6 +589,8 @@ void SettingsWindow::onSaveClicked() {
                 (sevCombo->currentIndex() == 1) ? FindingSeverity::Critical : FindingSeverity::Warning;
         }
     }
+    s.ruleConfig.severityOverrides["SOURCE_CONFIDENTIAL_MARKER"] =
+        (confidentialSeverityCombo_->currentIndex() == 1) ? FindingSeverity::Critical : FindingSeverity::Warning;
 
     s.historyEnabled = historyEnabledCheck_->isChecked();
     s.retentionDays = retentionCombo_->currentData().toInt();

@@ -131,12 +131,78 @@ const std::unordered_map<std::string_view, Entry>& table() {
 
         // Settings Window
         {"settings.title", {"Clipboard Security Guard — Settings", "Clipboard Security Guard — Cài đặt", "Clipboard Security Guard — 설정"}},
-        {"settings.tab_general", {"General & Policy", "Chung & Chính sách", "일반 및 정책"}},
-        {"settings.tab_trusted", {"Trusted Applications", "Ứng dụng tin cậy", "신뢰할 수 있는 앱"}},
+        {"settings.tab_general", {"General && Policy", "Chung && Chính sách", "일반 및 정책"}},
+        {"settings.tab_trusted", {"Trusted Apps", "Ứng dụng tin cậy", "신뢰할 수 있는 앱"}},
         {"settings.tab_rules", {"Detection Rules", "Quy tắc phát hiện", "감지 규칙"}},
-        {"settings.tab_domains", {"Internal Domains & Markers", "Tên miền & Từ khóa nội bộ", "내부 도메인 및 키워드"}},
-        {"settings.tab_history", {"History & Retention", "Lịch sử & Lưu trữ", "기록 및 보관"}},
-        {"settings.tab_diag", {"Diagnostics & Test", "Chẩn đoán & Kiểm thử", "진단 및 테스트"}},
+        {"settings.tab_domains", {"Domains && Keywords", "Tên miền && Từ khóa", "도메인 및 키워드"}},
+        {"settings.tab_history", {"History && Retention", "Lịch sử && Lưu trữ", "기록 및 보관"}},
+        {"settings.tab_diag", {"Diagnostics && Test", "Chẩn đoán && Kiểm thử", "진단 및 테스트"}},
+
+        {"severity.warning", {"Warning", "Cảnh báo", "경고"}},
+        {"severity.critical", {"Critical", "Nguy hiểm", "치명적"}},
+        {"settings.conf_severity", {"Custom keywords severity:", "Mức độ từ khóa tùy chỉnh:", "사용자 지정 키워드 심각도:"}},
+
+        // Rule descriptions (EN / VI / KO)
+        {"rule.desc.SECRET_PRIVATE_KEY", {
+            "Detects PEM private key headers",
+            "Phát hiện khóa riêng tư định dạng PEM (RSA, EC, PKCS8)",
+            "PEM 개인 키 헤더 감지 (RSA, EC, PKCS8)"}},
+        {"rule.desc.SSH_PRIVATE_KEY", {
+            "Detects OpenSSH private key blocks",
+            "Phát hiện khối khóa riêng tư OpenSSH",
+            "OpenSSH 개인 키 블록 감지"}},
+        {"rule.desc.DATABASE_CONNECTION_STRING", {
+            "Detects database URIs with embedded credentials",
+            "Phát hiện chuỗi kết nối cơ sở dữ liệu chứa mật khẩu",
+            "자격 증명이 포함된 데이터베이스 연결 문자열 감지"}},
+        {"rule.desc.SECRET_CLOUD_CREDENTIAL", {
+            "Detects known cloud/SaaS token formats (AWS, GitHub, GitLab, Slack, Stripe)",
+            "Phát hiện token dịch vụ đám mây (AWS, GitHub, GitLab, Slack, Stripe)",
+            "클라우드/SaaS 토큰 형식 감지 (AWS, GitHub, GitLab, Slack, Stripe)"}},
+        {"rule.desc.SECRET_BEARER_TOKEN", {
+            "Detects Authorization Bearer tokens",
+            "Phát hiện mã xác thực Authorization Bearer token",
+            "Authorization Bearer 토큰 감지"}},
+        {"rule.desc.SECRET_GENERIC_API_KEY", {
+            "Detects common API key prefixes and high-entropy key assignments",
+            "Phát hiện khóa API phổ biến (sk-...) và biến gán API key",
+            "일반 API 키 접두사(sk-...) 및 고엔트로피 키 할당 감지"}},
+        {"rule.desc.SECRET_PASSWORD_ASSIGNMENT", {
+            "Detects context-aware password or secret assignments",
+            "Phát hiện biểu thức gán mật khẩu hoặc bí mật (password=..., secret=...)",
+            "비밀번호 또는 비밀 값 할당 구문 감지 (password=..., secret=...)"}},
+        {"rule.desc.SECRET_JWT", {
+            "Detects three-part JWT-like tokens",
+            "Phát hiện chuỗi mã thông báo JWT (3 phần)",
+            "3파트 JWT 형식 토큰 감지"}},
+        {"rule.desc.SOURCE_CONFIDENTIAL_MARKER", {
+            "Detects configured confidentiality labels and custom keywords",
+            "Phát hiện nhãn tài liệu mật và từ khóa tùy chỉnh của bạn",
+            "설정된 기밀 표시 및 사용자 지정 키워드 감지"}},
+        {"rule.desc.INTERNAL_URL", {
+            "Detects configured internal intranet URLs",
+            "Phát hiện đường dẫn URL nội bộ đã cấu hình",
+            "설정된 내부 인트라넷 URL 감지"}},
+        {"rule.desc.INTERNAL_HOSTNAME", {
+            "Detects configured internal DNS suffixes",
+            "Phát hiện tên máy chủ có hậu tố DNS nội bộ (.corp, .internal...)",
+            "설정된 내부 DNS 접미사 호스트명 감지 (.corp, .internal...)"}},
+        {"rule.desc.INTERNAL_IP", {
+            "Detects RFC1918 private IPv4 and private IPv6 addresses",
+            "Phát hiện địa chỉ IP mạng nội bộ (10.x, 172.16-31.x, 192.168.x)",
+            "사설/내부 IP 주소 감지 (10.x, 172.16-31.x, 192.168.x)"}},
+        {"rule.desc.CODE_REPOSITORY_PATH", {
+            "Detects configured internal source tree paths",
+            "Phát hiện đường dẫn thư mục mã nguồn nội bộ đã cấu hình",
+            "설정된 내부 소스 코드 저장소 경로 감지"}},
+        {"rule.desc.PERSONAL_DATA_EMAIL", {
+            "Detects email addresses",
+            "Phát hiện địa chỉ email cá nhân / công ty",
+            "이메일 주소 감지"}},
+        {"rule.desc.PERSONAL_DATA_PHONE", {
+            "Detects phone-like number patterns",
+            "Phát hiện mẫu số điện thoại",
+            "전화번호 패턴 감지"}},
 
         {"settings.lang_label", {"Language:", "Ngôn ngữ:", "언어:"}},
         {"settings.start_win", {"Start Clipboard Security Guard with Windows", "Khởi động cùng Windows", "Windows 시작 시 자동 실행"}},
