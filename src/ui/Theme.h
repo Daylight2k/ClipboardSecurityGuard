@@ -249,6 +249,16 @@ QCheckBox {
     background: transparent;
 }
 
+QToolTip {
+    background-color: #1f2937;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
 QTableCornerButton::section {
     background-color: #f9fafb;
     border: none;

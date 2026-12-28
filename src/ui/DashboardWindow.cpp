@@ -7,7 +7,9 @@
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPixmap>
+#include <QTransform>
 #include <QVBoxLayout>
 
 #include <cmath>
@@ -17,30 +19,39 @@ namespace csg::ui {
 namespace {
 
 QIcon createSettingsGearIcon() {
-    QPixmap pix(24, 24);
+    // Render at 48x48 (2x HiDPI) for a crisp Windows 11 Settings cog silhouette.
+    constexpr int kSize = 48;
+    QPixmap pix(kSize, kSize);
     pix.fill(Qt::transparent);
 
     QPainter p(&pix);
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    const QPointF c(12.0, 12.0);
-    p.setPen(QPen(QColor("#374151"), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(Qt::NoBrush);
+    const QPointF center(kSize / 2.0, kSize / 2.0);
 
-    // 8 subtle gear teeth
-    constexpr double kPi = 3.14159265358979323846;
+    // Build solid 8-tooth Windows Settings gear path
+    QPainterPath outer;
+    outer.addEllipse(center, 14.2, 14.2);
+
     for (int i = 0; i < 8; ++i) {
-        const double angle = i * (kPi / 4.0);
-        const QPointF p1(c.x() + std::cos(angle) * 6.8, c.y() + std::sin(angle) * 6.8);
-        const QPointF p2(c.x() + std::cos(angle) * 9.5, c.y() + std::sin(angle) * 9.5);
-        p.drawLine(p1, p2);
+        const double deg = i * 45.0;
+        QTransform tf;
+        tf.translate(center.x(), center.y());
+        tf.rotate(deg);
+
+        QPainterPath tooth;
+        tooth.addRoundedRect(QRectF(-3.4, -19.2, 6.8, 7.6), 1.8, 1.8);
+        outer = outer.united(tf.map(tooth));
     }
 
-    // Outer ring and inner hole
-    p.setBrush(QColor("#ffffff"));
-    p.drawEllipse(c, 6.4, 6.4);
-    p.setBrush(Qt::NoBrush);
-    p.drawEllipse(c, 2.7, 2.7);
+    // Subtract crisp inner circle (Windows 11 Settings gear ring)
+    QPainterPath hole;
+    hole.addEllipse(center, 7.6, 7.6);
+    QPainterPath gear = outer.subtracted(hole);
+
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor("#374151"));
+    p.drawPath(gear);
 
     return QIcon(pix);
 }
