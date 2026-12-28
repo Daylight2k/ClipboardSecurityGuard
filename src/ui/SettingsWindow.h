@@ -58,7 +58,6 @@ private:
     enforcement::PasteCoordinator& coordinator_;
 
     QPushButton* backBtn_ = nullptr;
-    QLabel* pageTitleLabel_ = nullptr;
     QScrollArea* tabScroll_ = nullptr;
     QWidget* tabBarHost_ = nullptr;
     QButtonGroup* tabButtonsGroup_ = nullptr;

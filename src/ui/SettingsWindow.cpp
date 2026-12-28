@@ -78,31 +78,36 @@ QString vectorToLines(const std::vector<std::string>& items) {
 SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidget* parent)
     : QWidget(parent), coordinator_(coordinator) {
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(20, 16, 20, 16);
-    root->setSpacing(10);
+    root->setContentsMargins(20, 18, 20, 18);
+    root->setSpacing(14);
 
-    // Inline top bar: [← Back to Dashboard]  Settings
-    auto* topBar = new QHBoxLayout();
+    // Top bar card aligned identically with Dashboard's top status card:
+    // [← Back to Dashboard (38px tall, exact same position as Settings gear)] [Scrollable tabs]
+    auto* topCard = new QFrame(this);
+    topCard->setObjectName("CardFrame");
+    auto* topBar = new QHBoxLayout(topCard);
+    topBar->setContentsMargins(14, 12, 16, 12);
     topBar->setSpacing(12);
-    backBtn_ = new QPushButton(this);
+
+    backBtn_ = new QPushButton(topCard);
+    backBtn_->setFixedHeight(38);
     backBtn_->setCursor(Qt::PointingHandCursor);
-    pageTitleLabel_ = new QLabel(this);
-    pageTitleLabel_->setStyleSheet("font-size: 16px; font-weight: 700; color: #111827;");
-    topBar->addWidget(backBtn_);
-    topBar->addWidget(pageTitleLabel_);
-    topBar->addStretch();
-    root->addLayout(topBar);
+    backBtn_->setStyleSheet(
+        "QPushButton { background-color: #f3f4f6; color: #1f2937; border: 1px solid #dce1e8; "
+        "border-radius: 19px; padding: 0px 16px; font-size: 13px; font-weight: 600; }"
+        "QPushButton:hover { background-color: #e5e9f0; border-color: #bfc7d4; }"
+        "QPushButton:pressed { background-color: #dce2ec; }");
 
     connect(backBtn_, &QPushButton::clicked, this, &SettingsWindow::closeRequested);
 
     // Horizontally scrollable flat tab bar (zero < > scroller buttons)
-    tabScroll_ = new QScrollArea(this);
+    tabScroll_ = new QScrollArea(topCard);
     tabScroll_->setObjectName("TabStripScroll");
     tabScroll_->setWidgetResizable(true);
     tabScroll_->setFrameShape(QFrame::NoFrame);
     tabScroll_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     tabScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-    tabScroll_->setFixedHeight(44);
+    tabScroll_->setFixedHeight(40);
 
     tabBarHost_ = new QWidget(tabScroll_);
     tabBarHost_->setStyleSheet("background: transparent;");
@@ -115,7 +120,9 @@ SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidg
     tabButtonsGroup_ = new QButtonGroup(this);
     tabButtonsGroup_->setExclusive(true);
 
-    root->addWidget(tabScroll_);
+    topBar->addWidget(backBtn_);
+    topBar->addWidget(tabScroll_, 1);
+    root->addWidget(topCard);
 
     auto* contentCard = new QFrame(this);
     contentCard->setObjectName("CardFrame");
@@ -401,8 +408,7 @@ void SettingsWindow::buildDiagnosticsTab() {
 }
 
 void SettingsWindow::retranslateUi() {
-    backBtn_->setText(QString::fromUtf8("\xE2\x86\x90 ") + I18n::tr("settings.back_btn"));
-    pageTitleLabel_->setText(I18n::tr("settings.header"));
+    backBtn_->setText(QString::fromUtf8("\xE2\x86\x90  ") + I18n::tr("settings.back_btn"));
 
     if (tabButtons_.size() >= 6) {
         tabButtons_[0]->setText(I18n::tr("settings.tab_general"));
