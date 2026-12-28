@@ -285,7 +285,7 @@ void SettingsWindow::buildRulesTab() {
     rulesTable_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
     rulesTable_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
     rulesTable_->setColumnWidth(0, 52);
-    rulesTable_->setColumnWidth(2, 144);
+    rulesTable_->setColumnWidth(2, 176);
     rulesTable_->setSelectionMode(QAbstractItemView::NoSelection);
     rulesTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(rulesTable_);
@@ -510,12 +510,12 @@ void SettingsWindow::reloadFromCoordinator() {
         auto* comboWrap = new QWidget(rulesTable_);
         comboWrap->setStyleSheet("background: transparent;");
         auto* comboLay = new QHBoxLayout(comboWrap);
-        comboLay->setContentsMargins(6, 0, 6, 0);
+        comboLay->setContentsMargins(8, 0, 8, 0);
         comboLay->setAlignment(Qt::AlignVCenter);
         auto* sevCombo = new QComboBox(comboWrap);
         sevCombo->addItems({I18n::tr("severity.warning"), I18n::tr("severity.critical")});
         sevCombo->setFixedHeight(32);
-        sevCombo->setFixedWidth(124);
+        sevCombo->setFixedWidth(148);
         sevCombo->setFocusPolicy(Qt::StrongFocus);
         sevCombo->installEventFilter(new NoWheelFilter(sevCombo));
         const auto effSev = s.ruleConfig.effectiveSeverity(rule.ruleId, rule.defaultSeverity);
