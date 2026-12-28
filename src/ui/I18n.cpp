@@ -140,6 +140,9 @@ const std::unordered_map<std::string_view, Entry>& table() {
 
         {"severity.warning", {"Warning", "Cảnh báo", "경고"}},
         {"severity.critical", {"Critical", "Nguy hiểm", "치명적"}},
+        {"unit.seconds", {"seconds", "giây", "초"}},
+        {"unit.mb", {"MB", "MB", "MB"}},
+        {"unit.points", {"/ 100", "/ 100", "/ 100"}},
         {"settings.conf_severity", {"Custom keywords severity:", "Mức độ từ khóa tùy chỉnh:", "사용자 지정 키워드 심각도:"}},
 
         // Rule descriptions (EN / VI / KO)

@@ -10,6 +10,7 @@
 #include <Windows.h>
 
 #include <QAbstractSpinBox>
+#include <QEvent>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QFrame>
@@ -22,6 +23,36 @@
 namespace csg::ui {
 
 namespace {
+
+class NoWheelFilter : public QObject {
+public:
+    using QObject::QObject;
+
+protected:
+    bool eventFilter(QObject* obj, QEvent* event) override {
+        if (event != nullptr && event->type() == QEvent::Wheel) {
+            event->ignore();
+            return true; // Prevent accidental wheel changes; let parent scroll instead.
+        }
+        return QObject::eventFilter(obj, event);
+    }
+};
+
+QWidget* makeShortNumberRow(QSpinBox* spin, QLabel*& unitOut, QWidget* parent) {
+    auto* wrap = new QWidget(parent);
+    wrap->setStyleSheet("background: transparent;");
+    auto* lay = new QHBoxLayout(wrap);
+    lay->setContentsMargins(0, 0, 0, 0);
+    lay->setSpacing(8);
+    spin->setFixedWidth(92);
+    spin->setFocusPolicy(Qt::StrongFocus);
+    unitOut = new QLabel(wrap);
+    unitOut->setStyleSheet("color: #4b5563; background: transparent;");
+    lay->addWidget(spin);
+    lay->addWidget(unitOut);
+    lay->addStretch();
+    return wrap;
+}
 
 std::vector<std::string> linesToVector(const QString& text) {
     std::vector<std::string> out;
@@ -139,11 +170,15 @@ void SettingsWindow::buildGeneralTab() {
     auto* page = new QWidget(this);
     auto* form = new QFormLayout(page);
 
+    auto* noWheel = new NoWheelFilter(page);
+
     languageLabel_ = new QLabel(page);
     languageCombo_ = new QComboBox(page);
     languageCombo_->addItem("English", "en");
     languageCombo_->addItem("Tiếng Việt", "vi");
     languageCombo_->addItem("한국어 (Korean)", "ko");
+    languageCombo_->setFocusPolicy(Qt::StrongFocus);
+    languageCombo_->installEventFilter(noWheel);
 
     startWithWindowsCheck_ = new QCheckBox(page);
     startMonitoringCheck_ = new QCheckBox(page);
@@ -153,34 +188,40 @@ void SettingsWindow::buildGeneralTab() {
     warnActionLabel_ = new QLabel(page);
     warningActionCombo_ = new QComboBox(page);
     warningActionCombo_->addItems({"", ""});
+    warningActionCombo_->setFocusPolicy(Qt::StrongFocus);
+    warningActionCombo_->installEventFilter(noWheel);
 
     critActionLabel_ = new QLabel(page);
     criticalActionCombo_ = new QComboBox(page);
     criticalActionCombo_->addItems({"", ""});
+    criticalActionCombo_->setFocusPolicy(Qt::StrongFocus);
+    criticalActionCombo_->installEventFilter(noWheel);
 
     ttlLabel_ = new QLabel(page);
     approvalTtlSpin_ = new QSpinBox(page);
     approvalTtlSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     approvalTtlSpin_->setRange(1, 120);
     approvalTtlSpin_->setSingleStep(1);
-    approvalTtlSpin_->setSuffix(" s");
+    approvalTtlSpin_->installEventFilter(noWheel);
 
     maxTextLabel_ = new QLabel(page);
     maxTextKbSpin_ = new QSpinBox(page);
     maxTextKbSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     maxTextKbSpin_->setRange(1, 16);
     maxTextKbSpin_->setSingleStep(1);
-    maxTextKbSpin_->setSuffix(" MB");
+    maxTextKbSpin_->installEventFilter(noWheel);
 
     safeMaxLabel_ = new QLabel(page);
     safeMaxScoreSpin_ = new QSpinBox(page);
     safeMaxScoreSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     safeMaxScoreSpin_->setRange(0, 89);
+    safeMaxScoreSpin_->installEventFilter(noWheel);
 
     warnMaxLabel_ = new QLabel(page);
     warningMaxScoreSpin_ = new QSpinBox(page);
     warningMaxScoreSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     warningMaxScoreSpin_->setRange(10, 99);
+    warningMaxScoreSpin_->installEventFilter(noWheel);
 
     form->addRow(languageLabel_, languageCombo_);
     form->addRow(startWithWindowsCheck_);
@@ -189,10 +230,10 @@ void SettingsWindow::buildGeneralTab() {
     form->addRow(unknownIsExternalCheck_);
     form->addRow(warnActionLabel_, warningActionCombo_);
     form->addRow(critActionLabel_, criticalActionCombo_);
-    form->addRow(ttlLabel_, approvalTtlSpin_);
-    form->addRow(maxTextLabel_, maxTextKbSpin_);
-    form->addRow(safeMaxLabel_, safeMaxScoreSpin_);
-    form->addRow(warnMaxLabel_, warningMaxScoreSpin_);
+    form->addRow(ttlLabel_, makeShortNumberRow(approvalTtlSpin_, ttlUnitLabel_, page));
+    form->addRow(maxTextLabel_, makeShortNumberRow(maxTextKbSpin_, maxTextUnitLabel_, page));
+    form->addRow(safeMaxLabel_, makeShortNumberRow(safeMaxScoreSpin_, safeMaxUnitLabel_, page));
+    form->addRow(warnMaxLabel_, makeShortNumberRow(warningMaxScoreSpin_, warnMaxUnitLabel_, page));
 
     addTabPage(page);
 }
@@ -367,9 +408,13 @@ void SettingsWindow::retranslateUi() {
     criticalActionCombo_->setItemText(0, I18n::tr("settings.act_confirm_prom"));
     criticalActionCombo_->setItemText(1, I18n::tr("settings.act_allow"));
     ttlLabel_->setText(I18n::tr("settings.ttl_label"));
+    ttlUnitLabel_->setText(I18n::tr("unit.seconds"));
     maxTextLabel_->setText(I18n::tr("settings.max_text"));
+    maxTextUnitLabel_->setText(I18n::tr("unit.mb"));
     safeMaxLabel_->setText(I18n::tr("settings.safe_max"));
+    safeMaxUnitLabel_->setText(I18n::tr("unit.points"));
     warnMaxLabel_->setText(I18n::tr("settings.warn_max"));
+    warnMaxUnitLabel_->setText(I18n::tr("unit.points"));
 
     trustedWarnLabel_->setText(I18n::tr("settings.trusted_warn"));
     trustedAppsTable_->setHorizontalHeaderLabels({
@@ -471,6 +516,8 @@ void SettingsWindow::reloadFromCoordinator() {
         sevCombo->addItems({I18n::tr("severity.warning"), I18n::tr("severity.critical")});
         sevCombo->setFixedHeight(32);
         sevCombo->setFixedWidth(124);
+        sevCombo->setFocusPolicy(Qt::StrongFocus);
+        sevCombo->installEventFilter(new NoWheelFilter(sevCombo));
         const auto effSev = s.ruleConfig.effectiveSeverity(rule.ruleId, rule.defaultSeverity);
         sevCombo->setCurrentIndex(effSev == FindingSeverity::Critical ? 1 : 0);
         comboLay->addWidget(sevCombo);

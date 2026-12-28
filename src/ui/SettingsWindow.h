@@ -76,12 +76,16 @@ private:
     QComboBox* criticalActionCombo_ = nullptr;
     QLabel* ttlLabel_ = nullptr;
     QSpinBox* approvalTtlSpin_ = nullptr;
+    QLabel* ttlUnitLabel_ = nullptr;
     QLabel* maxTextLabel_ = nullptr;
     QSpinBox* maxTextKbSpin_ = nullptr;
+    QLabel* maxTextUnitLabel_ = nullptr;
     QLabel* safeMaxLabel_ = nullptr;
     QSpinBox* safeMaxScoreSpin_ = nullptr;
+    QLabel* safeMaxUnitLabel_ = nullptr;
     QLabel* warnMaxLabel_ = nullptr;
     QSpinBox* warningMaxScoreSpin_ = nullptr;
+    QLabel* warnMaxUnitLabel_ = nullptr;
 
     // Trusted Apps
     QLabel* trustedWarnLabel_ = nullptr;
