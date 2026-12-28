@@ -119,7 +119,7 @@ bool Application::start(bool showDashboardOnLaunch) {
 
 void Application::shutdown() {
     if (activeDialog_) {
-        activeDialog_->invalidateAndClose("Application shutting down.");
+        activeDialog_->invalidateAndClose(ui::I18n::tr("confirm.invalidated_shutdown"));
     }
     if (coordinator_) {
         coordinator_->shutdown();
@@ -143,14 +143,16 @@ void Application::onToggleMonitoring() {
 void Application::onSnapshotAnalyzed(const ClipboardSnapshot& snapshot) {
     dashboard_->updateSnapshot(snapshot);
     if (snapshot.riskLevel == RiskLevel::Warning || snapshot.riskLevel == RiskLevel::Critical) {
-        const QString lvl = (snapshot.riskLevel == RiskLevel::Critical) ? "Critical" : "Warning";
+        const QString lvl = (snapshot.riskLevel == RiskLevel::Critical)
+            ? ui::I18n::tr("severity.critical")
+            : ui::I18n::tr("severity.warning");
         tray_->updateRecentAlert(QString("%1 (%2/100)").arg(lvl).arg(snapshot.riskScore));
     }
 }
 
 void Application::onConfirmationRequested(const enforcement::PendingPastePrompt& prompt) {
     if (activeDialog_) {
-        activeDialog_->invalidateAndClose("Superseded by newer paste request.");
+        activeDialog_->invalidateAndClose(ui::I18n::tr("confirm.invalidated_superseded"));
     }
 
     auto* dialog = new ui::ConfirmationDialog(prompt);
@@ -170,13 +172,31 @@ void Application::onConfirmationRequested(const enforcement::PendingPastePrompt&
 
 void Application::onConfirmationInvalidated(std::uint64_t requestId, const QString& reason) {
     if (activeDialog_ && activeDialog_->requestId() == requestId) {
-        activeDialog_->invalidateAndClose(reason);
+        const std::string key = reason.toStdString();
+        activeDialog_->invalidateAndClose(ui::I18n::trKey(key, key));
     }
 }
 
 void Application::onMonitorOnlyAlert(const QString& title, const QString& body) {
     if (coordinator_ && coordinator_->settings().showTrayNotifications) {
-        tray_->showNotification(title, body, true);
+        const std::string titleKey = title.toStdString();
+        const QString locTitle = ui::I18n::trKey(titleKey, titleKey);
+
+        QString locBody;
+        if (body.startsWith("notif.monitor_only_body|")) {
+            const QStringList parts = body.split('|');
+            if (parts.size() >= 3) {
+                const QString riskLoc = (parts[1] == "Critical")
+                    ? ui::I18n::tr("severity.critical")
+                    : ui::I18n::tr("severity.warning");
+                locBody = ui::I18n::tr("notif.monitor_only_body").arg(riskLoc, parts[2]);
+            }
+        }
+        if (locBody.isEmpty()) {
+            const std::string bodyKey = body.toStdString();
+            locBody = ui::I18n::trKey(bodyKey, bodyKey);
+        }
+        tray_->showNotification(locTitle, locBody, true);
     }
 }
 

@@ -55,12 +55,10 @@ ConfirmationDialog::ConfirmationDialog(
     // Clean metadata grid
     const QString destName = destination_.resolved
         ? QString::fromStdWString(destination_.executableName)
-        : (destination_.accessDenied ? "Unknown (Elevated / Access Denied)" : "Unknown Application");
+        : (destination_.accessDenied ? I18n::tr("dest.unknown_elevated") : I18n::tr("dest.unknown"));
     const QString destPath = destination_.resolved
         ? QString::fromStdWString(destination_.executablePath)
-        : (destination_.accessDenied
-               ? "Executable path inaccessible (UIPI may block synthetic paste replay into elevated apps)."
-               : "Could not resolve executable identity.");
+        : (destination_.accessDenied ? I18n::tr("dest.path_uipi") : I18n::tr("dest.path_unknown"));
 
     auto* metaLabel = new QLabel(
         isCopy
@@ -82,8 +80,11 @@ ConfirmationDialog::ConfirmationDialog(
     findingsList->setSelectionMode(QAbstractItemView::NoSelection);
     findingsList->setAccessibleName("Detected sensitive patterns list");
     for (const auto& f : prompt.snapshot.findings) {
-        const QString sev = (f.severity == FindingSeverity::Critical) ? "[CRITICAL]" : "[WARNING]";
-        QString line = QString("%1 %2").arg(sev, QString::fromStdString(f.displayMessage));
+        const QString sev = (f.severity == FindingSeverity::Critical)
+            ? QString("[%1]").arg(I18n::tr("severity.critical").toUpper())
+            : QString("[%1]").arg(I18n::tr("severity.warning").toUpper());
+        const QString locMsg = I18n::trKey("rule.desc." + f.ruleId, f.displayMessage);
+        QString line = QString("%1 %2").arg(sev, locMsg);
         if (!f.redactedPreview.empty()) {
             line += QString(" — %1").arg(QString::fromStdString(f.redactedPreview));
         }

@@ -364,7 +364,7 @@ void PasteCoordinator::handleClipboardCapture(ClipboardCapture&& capture) {
             pendingRequest_.reset();
             promptOpen_.store(false, std::memory_order_release);
             QMetaObject::invokeMethod(this, [this, reqId]() {
-                emit confirmationInvalidated(reqId, "Clipboard content changed while confirmation was pending.");
+                emit confirmationInvalidated(reqId, "confirm.invalidated_clipboard");
             }, Qt::QueuedConnection);
         }
     }
@@ -436,10 +436,10 @@ void PasteCoordinator::handleAnalysisCompleted(ClipboardSnapshot&& snapshot) {
             if (snap.readStatus == ClipboardReadStatus::TooLarge ||
                 snap.readStatus == ClipboardReadStatus::UnsupportedFormatOnly) {
                 ClipboardSnapshotService::secureErase(qText);
-                emit monitorOnlyAlert(
-                    "Copy Guard — Unsupported / Too Large",
-                    "Copy Guard only inspects supported text within the configured size limit. "
-                    "Oversized text, files, and images are not blocked.");
+                const QString bodyKey = (snap.readStatus == ClipboardReadStatus::TooLarge)
+                    ? QStringLiteral("notif.copy_skipped_too_large")
+                    : QStringLiteral("notif.copy_skipped_nontext");
+                emit monitorOnlyAlert(QStringLiteral("notif.copy_skipped_title"), bodyKey);
                 return;
             }
 
@@ -574,8 +574,8 @@ void PasteCoordinator::processPasteIntentOnUiThread(
         promptOpen_.store(false, std::memory_order_release);
         recordEvent(snap, dest, "paste_attempt", "monitor_only", EnforcementStatus::MonitorOnlyHookUnavailable);
         emit monitorOnlyAlert(
-            "Sensitive Paste Detected (Monitor-Only)",
-            QString("Enforcement hook is unavailable. Risk: %1 (%2/100).")
+            QStringLiteral("notif.monitor_only_title"),
+            QStringLiteral("notif.monitor_only_body|%1|%2")
                 .arg(QString::fromStdString(riskLevelToString(snap.riskLevel)))
                 .arg(snap.riskScore));
         return;

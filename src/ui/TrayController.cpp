@@ -64,22 +64,27 @@ void TrayController::updateStatus(enforcement::GuardStatus status, const QString
     lastStatus_ = status;
     lastDetail_ = detail;
     trayIcon_->setIcon(createStatusIcon(status));
-    trayIcon_->setToolTip(QString("Clipboard Security Guard — %1").arg(detail));
 
+    QString locStatus;
     switch (status) {
         case enforcement::GuardStatus::Monitoring:
+            locStatus = I18n::tr("status.monitoring");
             toggleAction_->setText(I18n::tr("tray.monitoring_on"));
             break;
         case enforcement::GuardStatus::Degraded:
+            locStatus = I18n::tr("status.degraded");
             toggleAction_->setText(I18n::tr("tray.monitoring_degraded"));
             break;
         case enforcement::GuardStatus::Paused:
+            locStatus = I18n::tr("status.paused");
             toggleAction_->setText(I18n::tr("tray.monitoring_paused"));
             break;
         case enforcement::GuardStatus::Error:
+            locStatus = I18n::tr("status.error");
             toggleAction_->setText(I18n::tr("tray.monitoring_error"));
             break;
     }
+    trayIcon_->setToolTip(QString("Clipboard Security Guard — %1").arg(locStatus));
 }
 
 void TrayController::updateRecentAlert(const QString& summary) {

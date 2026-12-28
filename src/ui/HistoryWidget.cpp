@@ -18,16 +18,20 @@ QWidget* makeRiskPill(const std::string& riskLevel, QWidget* parent) {
     lay->setContentsMargins(4, 2, 4, 2);
     lay->setAlignment(Qt::AlignCenter);
 
-    auto* pill = new QLabel(QString::fromStdString(riskLevel), container);
-    pill->setAlignment(Qt::AlignCenter);
+    QString label = QString::fromStdString(riskLevel);
     QString bg = "#6b7280";
     if (riskLevel == "Critical") {
         bg = "#d32f2f";
+        label = I18n::tr("severity.critical");
     } else if (riskLevel == "Warning") {
         bg = "#e59500";
+        label = I18n::tr("severity.warning");
     } else if (riskLevel == "Safe") {
         bg = "#22a559";
+        label = I18n::tr("risk.safe_short");
     }
+    auto* pill = new QLabel(label, container);
+    pill->setAlignment(Qt::AlignCenter);
     pill->setStyleSheet(
         QString("background-color: %1; color: #ffffff; font-size: 11px; font-weight: 600; "
                 "border-radius: 10px; padding: 2px 10px; min-width: 54px;")
@@ -107,6 +111,7 @@ void HistoryWidget::retranslateUi() {
         I18n::tr("hist.col_enforce"),
         I18n::tr("hist.col_details")
     });
+    populateTable();
 }
 
 void HistoryWidget::refresh() {
@@ -133,8 +138,8 @@ void HistoryWidget::populateTable() {
         table_->setCellWidget(row, 1, makeRiskPill(ev.riskLevel, table_));
         table_->setItem(row, 2, new QTableWidgetItem(QString::number(ev.riskScore)));
         table_->setItem(row, 3, new QTableWidgetItem(QString::fromStdString(ev.destinationName.empty() ? "-" : ev.destinationName)));
-        table_->setItem(row, 4, new QTableWidgetItem(QString::fromStdString(ev.decision)));
-        table_->setItem(row, 5, new QTableWidgetItem(QString::fromStdString(ev.enforcementStatus)));
+        table_->setItem(row, 4, new QTableWidgetItem(I18n::trKey("dec." + ev.decision, ev.decision)));
+        table_->setItem(row, 5, new QTableWidgetItem(I18n::trKey("enf." + ev.enforcementStatus, ev.enforcementStatus)));
         table_->setItem(row, 6, new QTableWidgetItem(QString::fromStdString(ev.detailsRedacted)));
     }
 }

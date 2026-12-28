@@ -545,10 +545,18 @@ void SettingsWindow::reloadFromCoordinator() {
 
     refreshTrustedAppsTable();
 
+    const QString locStatus =
+        coordinator_.status() == enforcement::GuardStatus::Monitoring
+            ? (coordinator_.protectionMode() == policy::ProtectionMode::CopyGuard
+                   ? I18n::tr("status.detail_monitoring_copy")
+                   : I18n::tr("status.detail_monitoring_paste"))
+        : coordinator_.status() == enforcement::GuardStatus::Degraded ? I18n::tr("status.detail_degraded")
+        : coordinator_.status() == enforcement::GuardStatus::Error    ? I18n::tr("status.detail_error")
+                                                                       : I18n::tr("status.detail_paused");
     diagStatusLabel_->setText(
-        QString("<b>Status:</b> %1<br><b>Keyboard Hook:</b> %2<br><b>Database:</b> %3")
-            .arg(coordinator_.statusDetail().toHtmlEscaped(),
-                 coordinator_.isHookAvailable() ? "Active (WH_KEYBOARD_LL)" : "Unavailable / Degraded",
+        I18n::tr("diag.status_html")
+            .arg(locStatus.toHtmlEscaped(),
+                 coordinator_.isHookAvailable() ? I18n::tr("diag.hook_active") : I18n::tr("diag.hook_unavailable"),
                  QString::fromStdWString(storage::Database::defaultDatabasePath().wstring()).toHtmlEscaped()));
 }
 
@@ -628,21 +636,23 @@ void SettingsWindow::onRunLocalTestClicked() {
     const std::string sample = testInputEdit_->toPlainText().toStdString();
     const ClipboardSnapshot snap = coordinator_.analyzeSampleText(sample);
 
+    const QString riskStr =
+        snap.riskLevel == RiskLevel::Critical ? I18n::tr("severity.critical") :
+        snap.riskLevel == RiskLevel::Warning  ? I18n::tr("severity.warning") :
+        snap.riskLevel == RiskLevel::Safe     ? I18n::tr("risk.safe_short") : I18n::tr("risk.unsupported");
+
     QString out;
-    out += QString("Risk Level : %1\n").arg(
-        snap.riskLevel == RiskLevel::Critical ? "Critical" :
-        snap.riskLevel == RiskLevel::Warning  ? "Warning" :
-        snap.riskLevel == RiskLevel::Safe     ? "Safe" : "Unknown/Unsupported");
-    out += QString("Risk Score : %1 / 100\n").arg(snap.riskScore);
-    out += QString("Summary    : %1\n").arg(QString::fromStdString(snap.summary));
-    out += QString("HMAC-SHA256: %1\n").arg(QString::fromStdString(snap.contentHash));
-    out += QString("Findings   : %1\n").arg(snap.findings.size());
+    out += QString("%1 : %2\n").arg(I18n::tr("diag.out_risk"), riskStr);
+    out += QString("%1 : %2 / 100\n").arg(I18n::tr("diag.out_score")).arg(snap.riskScore);
+    out += QString("HMAC-SHA256 : %1\n").arg(QString::fromStdString(snap.contentHash));
+    out += QString("%1 : %2\n").arg(I18n::tr("diag.out_findings")).arg(snap.findings.size());
     for (const auto& f : snap.findings) {
-        out += QString("  - [%1] %2: %3 (preview: %4)\n")
-                   .arg(f.severity == FindingSeverity::Critical ? "CRITICAL" : "WARNING",
-                        QString::fromStdString(f.ruleId),
-                        QString::fromStdString(f.displayMessage),
-                        QString::fromStdString(f.redactedPreview));
+        const QString sevStr = (f.severity == FindingSeverity::Critical)
+            ? I18n::tr("severity.critical")
+            : I18n::tr("severity.warning");
+        const QString descStr = I18n::trKey("rule.desc." + f.ruleId, f.displayMessage);
+        out += QString("  - [%1] %2: %3 (%4)\n")
+                   .arg(sevStr, QString::fromStdString(f.ruleId), descStr, QString::fromStdString(f.redactedPreview));
     }
     testOutputEdit_->setPlainText(out);
 }

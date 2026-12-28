@@ -22,6 +22,7 @@ public:
     [[nodiscard]] static std::string currentLanguageCode();
 
     [[nodiscard]] static QString tr(const char* key);
+    [[nodiscard]] static QString trKey(std::string_view key, std::string_view fallback = {});
     [[nodiscard]] static QIcon createAppIcon();
 };
 

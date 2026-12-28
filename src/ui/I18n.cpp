@@ -102,10 +102,92 @@ const std::unordered_map<std::string_view, Entry>& table() {
         {"dash.btn_diag", {"Diagnostics && Local Test…", "Chẩn đoán && Kiểm tra nhanh…", "진단 및 로컬 테스트…"}},
         {"dash.recent_events", {"<b>Recent Security Events (Redacted)</b>", "<b>Sự kiện bảo mật gần đây (Đã che dữ liệu nhạy cảm)</b>", "<b>최근 보안 이벤트 (민감 정보 가림 처리됨)</b>"}},
         {"risk.safe", {"Safe (%1/100)", "An toàn (%1/100)", "안전 (%1/100)"}},
+        {"risk.safe_short", {"Safe", "An toàn", "안전"}},
         {"risk.warning", {"Warning (%1/100)", "Cảnh báo (%1/100)", "경고 (%1/100)"}},
         {"risk.critical", {"Critical (%1/100)", "Nguy hiểm (%1/100)", "치명적 (%1/100)"}},
         {"risk.unsupported", {"Unsupported / Too Large", "Không hỗ trợ / Quá lớn", "지원되지 않음 / 크기 초과"}},
         {"risk.unknown", {"Unknown", "Không xác định", "알 수 없음"}},
+
+        // CopyGuard & Monitor-only notifications
+        {"notif.copy_skipped_title", {
+            "Copy Guard — Cannot Block This Item",
+            "Chặn copy — Không thể chặn mục này",
+            "복사 차단 — 이 항목은 차단할 수 없음"}},
+        {"notif.copy_skipped_too_large", {
+            "Copied text exceeds the configured maximum size limit and cannot be blocked in Copy Guard mode.",
+            "Văn bản vừa sao chép vượt quá giới hạn kích thước đã cấu hình nên chế độ Chặn copy không thể chặn.",
+            "복사한 텍스트가 설정된 최대 크기 제한을 초과하여 복사 차단 모드에서 차단할 수 없습니다."}},
+        {"notif.copy_skipped_nontext", {
+            "Copy Guard only inspects and blocks text. Copied files or images are not blocked.",
+            "Chế độ Chặn copy chỉ kiểm tra và chặn văn bản. File hoặc hình ảnh vừa sao chép sẽ không bị chặn.",
+            "복사 차단 모드는 텍스트만 검사하고 차단합니다. 복사한 파일이나 이미지는 차단되지 않습니다."}},
+        {"notif.monitor_only_title", {
+            "Sensitive Paste Detected (Monitor-Only)",
+            "Phát hiện dán nội dung nhạy cảm (Chỉ theo dõi)",
+            "민감한 붙여넣기 감지됨 (모니터링 전용)"}},
+        {"notif.monitor_only_body", {
+            "Enforcement hook is unavailable. Risk: %1 (%2/100).",
+            "Hook bàn phím không khả dụng nên không thể chặn. Mức rủi ro: %1 (%2/100).",
+            "차단 훅을 사용할 수 없습니다. 위험도: %1 (%2/100)."}},
+
+        // Destination fallbacks & invalidation
+        {"dest.unknown_elevated", {
+            "Unknown (Elevated / Access Denied)",
+            "Không xác định (Ứng dụng chạy quyền Quản trị / Bị từ chối truy cập)",
+            "알 수 없음 (관리자 권한 앱 / 접근 거부됨)"}},
+        {"dest.unknown", {"Unknown Application", "Ứng dụng không xác định", "알 수 없는 앱"}},
+        {"dest.path_uipi", {
+            "Executable path inaccessible (Windows UIPI blocks synthetic paste into elevated apps).",
+            "Không thể đọc đường dẫn .exe (Windows UIPI chặn can thiệp vào ứng dụng chạy quyền Administrator).",
+            "실행 파일 경로에 접근할 수 없습니다 (Windows UIPI가 관리자 권한 앱 제어를 차단함)."}},
+        {"dest.path_unknown", {
+            "Could not resolve executable identity.",
+            "Không thể xác định đường dẫn tệp thực thi.",
+            "실행 파일 정보를 확인할 수 없습니다."}},
+        {"confirm.invalidated_clipboard", {
+            "Clipboard content changed while confirmation was pending.",
+            "Nội dung Clipboard đã thay đổi trong lúc chờ xác nhận.",
+            "확인 대기 중 클립보드 내용이 변경되었습니다."}},
+        {"confirm.invalidated_shutdown", {
+            "Application shutting down.",
+            "Ứng dụng đang đóng.",
+            "앱을 종료하는 중입니다."}},
+        {"confirm.invalidated_superseded", {
+            "Superseded by newer request.",
+            "Đã bị thay thế bởi yêu cầu mới hơn.",
+            "새 요청으로 대체되었습니다."}},
+
+        // Diagnostics & Test Sandbox labels
+        {"diag.status_html", {
+            "<b>Status:</b> %1<br><b>Keyboard Hook:</b> %2<br><b>Database:</b> %3",
+            "<b>Trạng thái:</b> %1<br><b>Hook bàn phím:</b> %2<br><b>Cơ sở dữ liệu:</b> %3",
+            "<b>상태:</b> %1<br><b>키보드 훅:</b> %2<br><b>데이터베이스:</b> %3"}},
+        {"diag.hook_active", {"Active (WH_KEYBOARD_LL)", "Đang hoạt động (WH_KEYBOARD_LL)", "활성 (WH_KEYBOARD_LL)"}},
+        {"diag.hook_unavailable", {"Unavailable / Degraded", "Không khả dụng / Giảm cấp", "사용 불가 / 제한 모드"}},
+        {"diag.out_risk", {"Risk Level", "Mức rủi ro", "위험 수준"}},
+        {"diag.out_score", {"Risk Score", "Điểm rủi ro", "위험 점수"}},
+        {"diag.out_findings", {"Findings", "Số phát hiện", "감지 항목 수"}},
+
+        // Event History decision & enforcement labels
+        {"dec.flagged", {"Flagged", "Đã gắn cờ", "감지됨"}},
+        {"dec.cancelled", {"Cancelled", "Đã hủy", "취소됨"}},
+        {"dec.approved_once", {"Allowed once", "Cho phép 1 lần", "1회 허용"}},
+        {"dec.trusted_and_allowed_once", {"Trusted & Allowed", "Đã tin cậy & Cho phép", "신뢰 및 허용"}},
+        {"dec.allowed_trusted", {"Allowed (Trusted)", "Cho phép (Tin cậy)", "허용됨 (신뢰 앱)"}},
+        {"dec.copy_blocked", {"Copy blocked", "Đã chặn copy", "복사 차단됨"}},
+        {"dec.copy_allowed_once", {"Copy allowed", "Cho phép copy", "복사 허용됨"}},
+        {"dec.invalidated", {"Invalidated", "Đã hủy hiệu lực", "무효화됨"}},
+        {"dec.monitor_only", {"Monitor-only", "Chỉ theo dõi", "모니터링 전용"}},
+        {"dec.replay_blocked_uipi", {"Blocked by UIPI", "Bị chặn bởi UIPI", "UIPI로 차단됨"}},
+
+        {"enf.Allowed", {"Allowed", "Cho phép", "허용"}},
+        {"enf.CancelledByUser", {"Blocked / Cancelled", "Đã chặn / Hủy", "차단 / 취소됨"}},
+        {"enf.ApprovedReplayed", {"Approved & Applied", "Đã duyệt & Thực thi", "승인 및 적용됨"}},
+        {"enf.InvalidatedClipboardChanged", {"Clipboard changed", "Clipboard thay đổi", "클립보드 변경됨"}},
+        {"enf.InvalidatedDestinationChanged", {"Window changed", "Cửa sổ thay đổi", "창 변경됨"}},
+        {"enf.InvalidatedExpired", {"Expired", "Hết hạn", "만료됨"}},
+        {"enf.MonitorOnlyHookUnavailable", {"Monitor-only", "Chỉ theo dõi", "모니터링 전용"}},
+        {"enf.ReplayFailedUipiOrFocus", {"Replay failed (UIPI/Focus)", "Không thể dán lại (UIPI/Focus)", "재전송 실패 (UIPI/포커스)"}},
 
         // History
         {"hist.filter", {"Filter:", "Bộ lọc:", "필터:"}},
@@ -418,10 +500,14 @@ std::string I18n::currentLanguageCode() {
 }
 
 QString I18n::tr(const char* key) {
+    return trKey(key, key);
+}
+
+QString I18n::trKey(std::string_view key, std::string_view fallback) {
     const auto& t = table();
     const auto it = t.find(key);
     if (it == t.end()) {
-        return QString::fromUtf8(key);
+        return QString::fromUtf8(fallback.data(), static_cast<qsizetype>(fallback.size()));
     }
     switch (currentLanguage()) {
         case AppLanguage::Vietnamese: return QString::fromUtf8(it->second.vi);
