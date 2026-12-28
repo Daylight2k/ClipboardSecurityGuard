@@ -9,8 +9,10 @@
 
 #include <Windows.h>
 
+#include <QAbstractSpinBox>
 #include <QFileDialog>
 #include <QFormLayout>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QMessageBox>
@@ -48,7 +50,39 @@ SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidg
     resize(920, 620);
 
     auto* root = new QVBoxLayout(this);
-    tabs_ = new QTabWidget(this);
+    root->setContentsMargins(18, 14, 18, 16);
+    root->setSpacing(10);
+
+    // Horizontally scrollable flat tab bar (zero < > scroller buttons)
+    tabScroll_ = new QScrollArea(this);
+    tabScroll_->setObjectName("TabStripScroll");
+    tabScroll_->setWidgetResizable(true);
+    tabScroll_->setFrameShape(QFrame::NoFrame);
+    tabScroll_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    tabScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    tabScroll_->setFixedHeight(44);
+
+    tabBarHost_ = new QWidget(tabScroll_);
+    tabBarHost_->setStyleSheet("background: transparent;");
+    auto* tabBarLay = new QHBoxLayout(tabBarHost_);
+    tabBarLay->setContentsMargins(0, 0, 0, 0);
+    tabBarLay->setSpacing(4);
+    tabBarLay->addStretch();
+    tabScroll_->setWidget(tabBarHost_);
+
+    tabButtonsGroup_ = new QButtonGroup(this);
+    tabButtonsGroup_->setExclusive(true);
+
+    root->addWidget(tabScroll_);
+
+    auto* contentCard = new QFrame(this);
+    contentCard->setObjectName("CardFrame");
+    auto* cardLay = new QVBoxLayout(contentCard);
+    cardLay->setContentsMargins(16, 16, 16, 16);
+
+    pagesStack_ = new QStackedWidget(contentCard);
+    cardLay->addWidget(pagesStack_);
+    root->addWidget(contentCard, 1);
 
     buildGeneralTab();
     buildTrustedAppsTab();
@@ -57,7 +91,10 @@ SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidg
     buildHistoryTab();
     buildDiagnosticsTab();
 
-    root->addWidget(tabs_);
+    if (!tabButtons_.empty()) {
+        tabButtons_[0]->setChecked(true);
+        pagesStack_->setCurrentIndex(0);
+    }
 
     buttonBox_ = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
     connect(buttonBox_, &QDialogButtonBox::accepted, this, &SettingsWindow::onSaveClicked);
@@ -68,9 +105,29 @@ SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidg
     reloadFromCoordinator();
 }
 
+void SettingsWindow::addTabPage(QWidget* page) {
+    const int idx = pagesStack_->addWidget(page);
+    auto* btn = new QPushButton("", tabBarHost_);
+    btn->setObjectName("NavTabButton");
+    btn->setCheckable(true);
+    btn->setCursor(Qt::PointingHandCursor);
+
+    auto* lay = qobject_cast<QHBoxLayout*>(tabBarHost_->layout());
+    if (lay && lay->count() > 0) {
+        lay->insertWidget(lay->count() - 1, btn);
+    }
+    tabButtonsGroup_->addButton(btn, idx);
+    tabButtons_.push_back(btn);
+
+    connect(btn, &QPushButton::clicked, this, [this, idx]() {
+        pagesStack_->setCurrentIndex(idx);
+    });
+}
+
 void SettingsWindow::openTab(int index) {
-    if (index >= 0 && index < tabs_->count()) {
-        tabs_->setCurrentIndex(index);
+    if (index >= 0 && index < static_cast<int>(tabButtons_.size())) {
+        tabButtons_[static_cast<std::size_t>(index)]->setChecked(true);
+        pagesStack_->setCurrentIndex(index);
     }
     reloadFromCoordinator();
     show();
@@ -103,22 +160,26 @@ void SettingsWindow::buildGeneralTab() {
 
     ttlLabel_ = new QLabel(page);
     approvalTtlSpin_ = new QSpinBox(page);
+    approvalTtlSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     approvalTtlSpin_->setRange(1000, 120000);
     approvalTtlSpin_->setSingleStep(1000);
     approvalTtlSpin_->setSuffix(" ms");
 
     maxTextLabel_ = new QLabel(page);
     maxTextKbSpin_ = new QSpinBox(page);
+    maxTextKbSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     maxTextKbSpin_->setRange(64, 16384);
     maxTextKbSpin_->setSingleStep(128);
     maxTextKbSpin_->setSuffix(" KiB");
 
     safeMaxLabel_ = new QLabel(page);
     safeMaxScoreSpin_ = new QSpinBox(page);
+    safeMaxScoreSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     safeMaxScoreSpin_->setRange(0, 89);
 
     warnMaxLabel_ = new QLabel(page);
     warningMaxScoreSpin_ = new QSpinBox(page);
+    warningMaxScoreSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
     warningMaxScoreSpin_->setRange(10, 99);
 
     form->addRow(languageLabel_, languageCombo_);
@@ -133,7 +194,7 @@ void SettingsWindow::buildGeneralTab() {
     form->addRow(safeMaxLabel_, safeMaxScoreSpin_);
     form->addRow(warnMaxLabel_, warningMaxScoreSpin_);
 
-    tabs_->addTab(page, "");
+    addTabPage(page);
 }
 
 void SettingsWindow::buildTrustedAppsTab() {
@@ -166,7 +227,7 @@ void SettingsWindow::buildTrustedAppsTab() {
     connect(addTrustedBtn_, &QPushButton::clicked, this, &SettingsWindow::onAddTrustedAppClicked);
     connect(removeTrustedBtn_, &QPushButton::clicked, this, &SettingsWindow::onRemoveTrustedAppClicked);
 
-    tabs_->addTab(page, "");
+    addTabPage(page);
 }
 
 void SettingsWindow::buildRulesTab() {
@@ -188,7 +249,7 @@ void SettingsWindow::buildRulesTab() {
     rulesTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     layout->addWidget(rulesTable_);
 
-    tabs_->addTab(page, "");
+    addTabPage(page);
 }
 
 void SettingsWindow::buildDomainsTab() {
@@ -223,7 +284,7 @@ void SettingsWindow::buildDomainsTab() {
     form->addRow(confidentialMarkersLabel_, confidentialMarkersEdit_);
     form->addRow(repoPathsLabel_, repoPathsEdit_);
 
-    tabs_->addTab(page, "");
+    addTabPage(page);
 }
 
 void SettingsWindow::buildHistoryTab() {
@@ -249,7 +310,7 @@ void SettingsWindow::buildHistoryTab() {
     form->addRow(privacyNoteLabel_);
     form->addRow(clearHistoryBtn_);
 
-    tabs_->addTab(page, "");
+    addTabPage(page);
 }
 
 void SettingsWindow::buildDiagnosticsTab() {
@@ -280,18 +341,20 @@ void SettingsWindow::buildDiagnosticsTab() {
     testOutputEdit_->setReadOnly(true);
     layout->addWidget(testOutputEdit_);
 
-    tabs_->addTab(page, "");
+    addTabPage(page);
 }
 
 void SettingsWindow::retranslateUi() {
     setWindowTitle(I18n::tr("settings.title"));
 
-    tabs_->setTabText(0, I18n::tr("settings.tab_general"));
-    tabs_->setTabText(1, I18n::tr("settings.tab_trusted"));
-    tabs_->setTabText(2, I18n::tr("settings.tab_rules"));
-    tabs_->setTabText(3, I18n::tr("settings.tab_domains"));
-    tabs_->setTabText(4, I18n::tr("settings.tab_history"));
-    tabs_->setTabText(5, I18n::tr("settings.tab_diag"));
+    if (tabButtons_.size() >= 6) {
+        tabButtons_[0]->setText(I18n::tr("settings.tab_general"));
+        tabButtons_[1]->setText(I18n::tr("settings.tab_trusted"));
+        tabButtons_[2]->setText(I18n::tr("settings.tab_rules"));
+        tabButtons_[3]->setText(I18n::tr("settings.tab_domains"));
+        tabButtons_[4]->setText(I18n::tr("settings.tab_history"));
+        tabButtons_[5]->setText(I18n::tr("settings.tab_diag"));
+    }
 
     languageLabel_->setText(I18n::tr("settings.lang_label"));
     startWithWindowsCheck_->setText(I18n::tr("settings.start_win"));

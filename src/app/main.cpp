@@ -17,7 +17,8 @@ int main(int argc, char* argv[]) {
     const bool alreadyRunning = (::GetLastError() == ERROR_ALREADY_EXISTS);
 
     QApplication qtApp(argc, argv);
-    qtApp.setStyle("Fusion");
+    qtApp.setStyle(csg::ui::Theme::createStyle());
+    qtApp.setPalette(csg::ui::Theme::lightPalette());
     qtApp.setStyleSheet(csg::ui::Theme::appStylesheet());
     qtApp.setApplicationName("Clipboard Security Guard");
     qtApp.setOrganizationName("ClipboardSecurityGuard");

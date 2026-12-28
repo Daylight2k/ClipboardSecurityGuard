@@ -2,6 +2,7 @@
 
 #include "enforcement/PasteCoordinator.h"
 
+#include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
@@ -9,9 +10,12 @@
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSpinBox>
-#include <QTabWidget>
+#include <QStackedWidget>
 #include <QTableWidget>
+
+#include <vector>
 
 namespace csg::ui {
 
@@ -48,9 +52,15 @@ private:
     void refreshTrustedAppsTable();
     void applyWindowsAutoStart(bool enabled);
 
+    void addTabPage(QWidget* page);
+
     enforcement::PasteCoordinator& coordinator_;
 
-    QTabWidget* tabs_ = nullptr;
+    QScrollArea* tabScroll_ = nullptr;
+    QWidget* tabBarHost_ = nullptr;
+    QButtonGroup* tabButtonsGroup_ = nullptr;
+    std::vector<QPushButton*> tabButtons_;
+    QStackedWidget* pagesStack_ = nullptr;
     QDialogButtonBox* buttonBox_ = nullptr;
 
     // General & Policy

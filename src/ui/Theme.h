@@ -1,11 +1,76 @@
 #pragma once
 
+#include <QColor>
+#include <QPainter>
+#include <QPalette>
+#include <QProxyStyle>
 #include <QString>
+#include <QStyleOption>
 
 namespace csg::ui {
 
+class CleanLightStyle : public QProxyStyle {
+public:
+    CleanLightStyle() : QProxyStyle("Fusion") {}
+
+    void drawPrimitive(
+        PrimitiveElement element,
+        const QStyleOption* option,
+        QPainter* painter,
+        const QWidget* widget = nullptr) const override {
+        if (element == PE_IndicatorCheckBox && option != nullptr && painter != nullptr) {
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, true);
+
+            const QRectF r = QRectF(option->rect).adjusted(1.0, 1.0, -1.0, -1.0);
+            const bool checked = (option->state & State_On) != 0;
+            const bool hovered = (option->state & State_MouseOver) != 0;
+
+            // Always white background with crisp dark border, per user preference.
+            painter->setBrush(QColor("#ffffff"));
+            painter->setPen(QPen(hovered ? QColor("#0067c0") : QColor("#1f2937"), 1.5));
+            painter->drawRoundedRect(r, 3.0, 3.0);
+
+            if (checked) {
+                painter->setPen(QPen(QColor("#111827"), 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                const QPointF p1(r.left() + r.width() * 0.22, r.top() + r.height() * 0.52);
+                const QPointF p2(r.left() + r.width() * 0.43, r.top() + r.height() * 0.74);
+                const QPointF p3(r.left() + r.width() * 0.78, r.top() + r.height() * 0.28);
+                painter->drawLine(p1, p2);
+                painter->drawLine(p2, p3);
+            }
+
+            painter->restore();
+            return;
+        }
+        QProxyStyle::drawPrimitive(element, option, painter, widget);
+    }
+};
+
 class Theme {
 public:
+    [[nodiscard]] static QStyle* createStyle() {
+        return new CleanLightStyle();
+    }
+
+    [[nodiscard]] static QPalette lightPalette() {
+        QPalette p;
+        p.setColor(QPalette::Window, QColor("#f3f4f6"));
+        p.setColor(QPalette::WindowText, QColor("#1f2937"));
+        p.setColor(QPalette::Base, QColor("#ffffff"));
+        p.setColor(QPalette::AlternateBase, QColor("#f9fafb"));
+        p.setColor(QPalette::ToolTipBase, QColor("#ffffff"));
+        p.setColor(QPalette::ToolTipText, QColor("#1f2937"));
+        p.setColor(QPalette::Text, QColor("#1f2937"));
+        p.setColor(QPalette::Button, QColor("#ffffff"));
+        p.setColor(QPalette::ButtonText, QColor("#1f2937"));
+        p.setColor(QPalette::BrightText, QColor("#111827"));
+        p.setColor(QPalette::Highlight, QColor("#0067c0"));
+        p.setColor(QPalette::HighlightedText, QColor("#ffffff"));
+        p.setColor(QPalette::PlaceholderText, QColor("#9ca3af"));
+        return p;
+    }
+
     [[nodiscard]] static QString appStylesheet() {
         return QStringLiteral(R"(
 QWidget {
@@ -59,19 +124,86 @@ QPushButton#PrimaryButton:pressed {
     background-color: #004c8f;
 }
 
+/* Scrollable flat tab buttons (no clunky < > scroller buttons) */
+QScrollArea#TabStripScroll {
+    background: transparent;
+    border: none;
+}
+QPushButton#NavTabButton {
+    background-color: transparent;
+    color: #4b5563;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0px;
+    padding: 8px 14px;
+    font-weight: 500;
+}
+QPushButton#NavTabButton:hover {
+    color: #111827;
+    background-color: #e9ecf0;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+}
+QPushButton#NavTabButton:checked {
+    color: #0067c0;
+    border-bottom: 2px solid #0067c0;
+    font-weight: 600;
+    background-color: transparent;
+}
+
 QComboBox, QSpinBox, QLineEdit, QPlainTextEdit {
     background-color: #ffffff;
     color: #1f2937;
     border: 1px solid #d1d5db;
     border-radius: 6px;
-    padding: 4px 8px;
+    padding: 5px 10px;
 }
 QComboBox:focus, QSpinBox:focus, QLineEdit:focus, QPlainTextEdit:focus {
     border-color: #0067c0;
 }
 QComboBox::drop-down {
     border: none;
-    width: 22px;
+    width: 24px;
+}
+QComboBox QAbstractItemView {
+    background-color: #ffffff;
+    color: #1f2937;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 4px;
+    outline: none;
+    selection-background-color: #e8f2fc;
+    selection-color: #0067c0;
+}
+QComboBox QAbstractItemView::item {
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: 4px;
+}
+QComboBox QAbstractItemView::item:hover {
+    background-color: #f3f4f6;
+    color: #111827;
+}
+
+QMenu {
+    background-color: #ffffff;
+    color: #1f2937;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 4px;
+}
+QMenu::item {
+    padding: 6px 20px;
+    border-radius: 4px;
+}
+QMenu::item:selected {
+    background-color: #e8f2fc;
+    color: #0067c0;
+}
+QMenu::separator {
+    height: 1px;
+    background: #e5e7eb;
+    margin: 4px 8px;
 }
 
 QTableWidget {
@@ -112,31 +244,9 @@ QListWidget#FindingsList::item:last {
     border-bottom: none;
 }
 
-QTabWidget::pane {
-    background-color: #ffffff;
-    border: 1px solid #e2e5ea;
-    border-radius: 8px;
-    padding: 8px;
-}
-QTabBar::tab {
-    background-color: transparent;
-    color: #4b5563;
-    padding: 8px 14px;
-    margin-right: 4px;
-    border-bottom: 2px solid transparent;
-    font-weight: 500;
-}
-QTabBar::tab:selected {
-    color: #0067c0;
-    border-bottom: 2px solid #0067c0;
-    font-weight: 600;
-}
-QTabBar::tab:hover:!selected {
-    color: #111827;
-}
-
 QCheckBox {
     spacing: 8px;
+    background: transparent;
 }
 
 QTableCornerButton::section {
@@ -172,12 +282,12 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
 
 QScrollBar:horizontal {
     background: transparent;
-    height: 8px;
-    margin: 2px 4px 2px 4px;
+    height: 6px;
+    margin: 1px 4px 1px 4px;
 }
 QScrollBar::handle:horizontal {
     background: #cbd5e1;
-    border-radius: 4px;
+    border-radius: 3px;
     min-width: 28px;
 }
 QScrollBar::handle:horizontal:hover {
