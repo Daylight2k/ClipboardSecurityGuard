@@ -131,6 +131,9 @@ QScrollArea#TabStripScroll {
     border-radius: 19px;
     padding: 0px;
 }
+QWidget#TabBarHost {
+    background-color: transparent;
+}
 QPushButton#NavTabButton {
     background-color: transparent;
     color: #4b5563;
@@ -144,7 +147,8 @@ QPushButton#NavTabButton:hover:!checked {
     color: #111827;
     background-color: #e2e7ee;
 }
-QPushButton#NavTabButton:checked {
+QPushButton#NavTabButton:checked,
+QPushButton#NavTabButton:checked:hover {
     color: #ffffff;
     background-color: #0067c0;
     font-weight: 600;

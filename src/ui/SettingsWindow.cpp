@@ -209,7 +209,7 @@ SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidg
     tabScroll_->viewport()->installEventFilter(tabDragFilter_);
 
     tabBarHost_ = new QWidget(tabScroll_);
-    tabBarHost_->setStyleSheet("background: transparent;");
+    tabBarHost_->setObjectName("TabBarHost");
     tabBarHost_->installEventFilter(tabDragFilter_);
     auto* tabBarLay = new QHBoxLayout(tabBarHost_);
     tabBarLay->setContentsMargins(3, 2, 3, 2);
