@@ -41,6 +41,20 @@ void testEndToEndPasteCoordinator() {
     waitEvents(50);
     CSG_EXPECT(coord.isMonitoring());
 
+    // 0. The running app itself must be auto-added to the trusted apps list.
+    {
+        const auto trusted = coord.trustedApps();
+        CSG_EXPECT(!trusted.empty());
+        bool foundSelf = false;
+        for (const auto& entry : trusted) {
+            if (entry.displayName == "Clipboard Security Guard" && entry.enabled) {
+                foundSelf = true;
+                break;
+            }
+        }
+        CSG_EXPECT(foundSelf);
+    }
+
     std::optional<ClipboardSnapshot> lastSnap;
     std::optional<PendingPastePrompt> lastPrompt;
     std::uint64_t invalidatedReqId = 0;
@@ -172,9 +186,22 @@ void testEndToEndPasteCoordinator() {
     if (lastPrompt.has_value()) {
         CSG_EXPECT(lastPrompt->isCopyGuard);
         CSG_EXPECT(lastPrompt->prominent);
-        coord.resolveConfirmation(lastPrompt->requestId, ConfirmationChoice::Cancel);
+        // Approve & restore copy -> must NOT re-prompt when restored clipboard fires WM_CLIPBOARDUPDATE!
+        coord.resolveConfirmation(lastPrompt->requestId, ConfirmationChoice::AllowOnce);
     }
     waitEvents(50);
+
+    // Simulate OS firing WM_CLIPBOARDUPDATE for the restored text with a bumped sequence number
+    lastPrompt.reset();
+    ClipboardCapture cap4Restored{};
+    cap4Restored.sequenceNumber = 602;
+    cap4Restored.status = ClipboardReadStatus::Ok;
+    cap4Restored.formats.hasUnicodeText = true;
+    cap4Restored.utf8Text = "db_password=CopyGuardSecretTest999";
+    cap4Restored.textByteSize = cap4Restored.utf8Text.size();
+    coord.simulateClipboardCaptureForTest(std::move(cap4Restored));
+    waitEvents(150);
+    CSG_EXPECT(!lastPrompt.has_value());
 
     bool sawUnsupportedNotice = false;
     QObject::connect(&coord, &PasteCoordinator::monitorOnlyAlert, [&](const QString&, const QString&) {

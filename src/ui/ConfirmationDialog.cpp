@@ -1,15 +1,39 @@
 #include "ui/ConfirmationDialog.h"
 
+#include "platform/windows/ForegroundProcessResolver.h"
 #include "policy/TrustedAppStore.h"
 #include "ui/I18n.h"
 
-#include <QGridLayout>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QListWidget>
 #include <QMessageBox>
 #include <QVBoxLayout>
 
 namespace csg::ui {
+
+namespace {
+
+QString findAlertGifPath(bool isCritical) {
+    const QString fileName = isCritical ? QStringLiteral("critical.gif") : QStringLiteral("warning.gif");
+    const QString appDir = QCoreApplication::applicationDirPath();
+    const QStringList candidates = {
+        QDir(appDir).filePath("alerts/" + fileName),
+        QDir(appDir).filePath("resources/alerts/" + fileName),
+        QDir::current().filePath("resources/alerts/" + fileName)
+    };
+    for (const QString& path : candidates) {
+        if (QFileInfo::exists(path)) {
+            return path;
+        }
+    }
+    return {};
+}
+
+} // namespace
 
 ConfirmationDialog::ConfirmationDialog(
     const enforcement::PendingPastePrompt& prompt,
@@ -22,54 +46,89 @@ ConfirmationDialog::ConfirmationDialog(
     const bool isCopy = prompt.isCopyGuard;
     setWindowTitle(isCopy ? I18n::tr("confirm.copy_title") : I18n::tr("confirm.title"));
     setWindowIcon(I18n::createAppIcon());
-    setMinimumWidth(600);
+    setMinimumWidth(560);
     setModal(true);
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(20, 18, 20, 18);
     root->setSpacing(14);
 
-    // Prominent alert banner matching the Windows 11 mockup
-    const QString bannerPrefix = QString::fromUtf8("\xE2\x9A\xA0  ");
-    const QString bannerTemplate = isCopy
+    // Header Card: [Animated Warning/Critical GIF] + [Title, Subtitle, Source -> Destination]
+    auto* headerCard = new QFrame(this);
+    headerCard->setStyleSheet(
+        isCritical
+            ? "QFrame { background-color: #8b1e1e; border-radius: 10px; }"
+            : "QFrame { background-color: #9a5b00; border-radius: 10px; }");
+    auto* headerLay = new QHBoxLayout(headerCard);
+    headerLay->setContentsMargins(14, 14, 16, 14);
+    headerLay->setSpacing(14);
+
+    const QString gifPath = findAlertGifPath(isCritical);
+    if (!gifPath.isEmpty()) {
+        alertMovie_ = new QMovie(gifPath, QByteArray(), this);
+        if (alertMovie_->isValid()) {
+            alertMovie_->setScaledSize(QSize(68, 68));
+            auto* gifLabel = new QLabel(headerCard);
+            gifLabel->setFixedSize(72, 72);
+            gifLabel->setAlignment(Qt::AlignCenter);
+            gifLabel->setStyleSheet("background-color: rgba(255, 255, 255, 0.92); border-radius: 8px;");
+            gifLabel->setMovie(alertMovie_);
+            alertMovie_->start();
+            headerLay->addWidget(gifLabel, 0, Qt::AlignVCenter);
+        }
+    }
+
+    auto* headerTextCol = new QVBoxLayout();
+    headerTextCol->setSpacing(5);
+
+    const QString bannerText = isCopy
         ? (isCritical ? I18n::tr("confirm.copy_banner_critical") : I18n::tr("confirm.copy_banner_warning"))
         : (isCritical ? I18n::tr("confirm.banner_critical") : I18n::tr("confirm.banner_warning"));
-    auto* banner = new QLabel(bannerPrefix + bannerTemplate.arg(prompt.snapshot.riskScore), this);
-    banner->setWordWrap(true);
-    banner->setAccessibleName(banner->text());
-    banner->setStyleSheet(
-        isCritical
-            ? "background-color: #8b1e1e; color: #ffffff; font-size: 14px; font-weight: 700; padding: 13px 16px; border-radius: 8px;"
-            : "background-color: #9a5b00; color: #ffffff; font-size: 14px; font-weight: 700; padding: 13px 16px; border-radius: 8px;");
-    root->addWidget(banner);
 
-    auto* subtitle = new QLabel(
+    auto* titleLabel = new QLabel(bannerText, headerCard);
+    titleLabel->setWordWrap(true);
+    titleLabel->setAccessibleName(titleLabel->text());
+    titleLabel->setStyleSheet("color: #ffffff; font-size: 15px; font-weight: 700; background: transparent;");
+    headerTextCol->addWidget(titleLabel);
+
+    auto* subtitleLabel = new QLabel(
         isCopy
             ? (isCritical ? I18n::tr("confirm.copy_sub_critical") : I18n::tr("confirm.copy_sub_warning"))
             : (isCritical ? I18n::tr("confirm.sub_critical") : I18n::tr("confirm.sub_warning")),
-        this);
-    subtitle->setWordWrap(true);
-    subtitle->setStyleSheet("color: #1f2937; font-size: 13px;");
-    root->addWidget(subtitle);
+        headerCard);
+    subtitleLabel->setWordWrap(true);
+    subtitleLabel->setStyleSheet("color: rgba(255, 255, 255, 0.92); font-size: 12.5px; background: transparent;");
+    headerTextCol->addWidget(subtitleLabel);
 
-    // Clean metadata grid
+    // Compact Source -> Destination info (no executable path, no mode/shortcut)
+    QString sourceName = I18n::tr("dest.unknown");
+    if (prompt.snapshot.sourceExecutablePath.has_value() && !prompt.snapshot.sourceExecutablePath->empty()) {
+        sourceName = QString::fromStdWString(
+            platform::win::ForegroundProcessResolver::extractExecutableName(*prompt.snapshot.sourceExecutablePath));
+    } else if (isCopy && destination_.resolved && !destination_.executableName.empty()) {
+        sourceName = QString::fromStdWString(destination_.executableName);
+    }
+
     const QString destName = destination_.resolved
         ? QString::fromStdWString(destination_.executableName)
         : (destination_.accessDenied ? I18n::tr("dest.unknown_elevated") : I18n::tr("dest.unknown"));
-    const QString destPath = destination_.resolved
-        ? QString::fromStdWString(destination_.executablePath)
-        : (destination_.accessDenied ? I18n::tr("dest.path_uipi") : I18n::tr("dest.path_unknown"));
 
-    auto* metaLabel = new QLabel(
+    auto* appsLabel = new QLabel(
         isCopy
-            ? I18n::tr("confirm.copy_src_html").arg(destName.toHtmlEscaped(), destPath.toHtmlEscaped())
-            : I18n::tr("confirm.dest_html").arg(destName.toHtmlEscaped(), destPath.toHtmlEscaped(), toString(prompt.shortcut)),
-        this);
-    metaLabel->setWordWrap(true);
-    metaLabel->setTextFormat(Qt::RichText);
-    metaLabel->setStyleSheet("color: #1f2937; line-height: 150%; padding-left: 2px;");
-    root->addWidget(metaLabel);
+            ? I18n::tr("confirm.copy_src_html").arg(sourceName.toHtmlEscaped())
+            : I18n::tr("confirm.dest_html").arg(sourceName.toHtmlEscaped(), destName.toHtmlEscaped()),
+        headerCard);
+    appsLabel->setWordWrap(true);
+    appsLabel->setTextFormat(Qt::RichText);
+    appsLabel->setStyleSheet(
+        "color: #ffffff; font-size: 12.5px; background-color: rgba(0, 0, 0, 0.18); "
+        "border-radius: 6px; padding: 4px 10px; margin-top: 2px;");
+    headerTextCol->addWidget(appsLabel);
 
+    headerLay->addLayout(headerTextCol, 1);
+    root->addWidget(headerCard);
+
+    // Findings section
     auto* findingsTitle = new QLabel(I18n::tr("confirm.findings_title"), this);
     findingsTitle->setStyleSheet("color: #111827; font-size: 13px;");
     root->addWidget(findingsTitle);
@@ -99,7 +158,7 @@ ConfirmationDialog::ConfirmationDialog(
     countdownLabel_->setStyleSheet("color: #6b7280; font-size: 12px;");
     root->addWidget(countdownLabel_);
 
-    // Bottom button row with Windows 11 primary blue Cancel button
+    // Bottom button row
     auto* btnRow = new QHBoxLayout();
     btnRow->setSpacing(10);
 

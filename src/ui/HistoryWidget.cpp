@@ -74,7 +74,7 @@ HistoryWidget::HistoryWidget(storage::EventRepository& repo, QWidget* parent)
     toolbar->addWidget(clearBtn_);
     root->addLayout(toolbar);
 
-    table_ = new QTableWidget(0, 7, this);
+    table_ = new QTableWidget(0, 6, this);
     table_->verticalHeader()->setVisible(false);
     table_->verticalHeader()->setDefaultSectionSize(38);
     table_->setShowGrid(false);
@@ -105,7 +105,6 @@ void HistoryWidget::retranslateUi() {
     table_->setHorizontalHeaderLabels({
         I18n::tr("hist.col_time"),
         I18n::tr("hist.col_risk"),
-        I18n::tr("hist.col_score"),
         I18n::tr("hist.col_dest"),
         I18n::tr("hist.col_decision"),
         I18n::tr("hist.col_enforce"),
@@ -136,11 +135,10 @@ void HistoryWidget::populateTable() {
         table_->insertRow(row);
         table_->setItem(row, 0, new QTableWidgetItem(QString::fromStdString(ev.createdAtUtc)));
         table_->setCellWidget(row, 1, makeRiskPill(ev.riskLevel, table_));
-        table_->setItem(row, 2, new QTableWidgetItem(QString::number(ev.riskScore)));
-        table_->setItem(row, 3, new QTableWidgetItem(QString::fromStdString(ev.destinationName.empty() ? "-" : ev.destinationName)));
-        table_->setItem(row, 4, new QTableWidgetItem(I18n::trKey("dec." + ev.decision, ev.decision)));
-        table_->setItem(row, 5, new QTableWidgetItem(I18n::trKey("enf." + ev.enforcementStatus, ev.enforcementStatus)));
-        table_->setItem(row, 6, new QTableWidgetItem(QString::fromStdString(ev.detailsRedacted)));
+        table_->setItem(row, 2, new QTableWidgetItem(QString::fromStdString(ev.destinationName.empty() ? "-" : ev.destinationName)));
+        table_->setItem(row, 3, new QTableWidgetItem(I18n::trKey("dec." + ev.decision, ev.decision)));
+        table_->setItem(row, 4, new QTableWidgetItem(I18n::trKey("enf." + ev.enforcementStatus, ev.enforcementStatus)));
+        table_->setItem(row, 5, new QTableWidgetItem(QString::fromStdString(ev.detailsRedacted)));
     }
 }
 

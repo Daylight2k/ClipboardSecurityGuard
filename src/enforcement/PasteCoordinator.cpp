@@ -34,6 +34,21 @@ std::string wideToUtf8Lossy(std::wstring_view ws) {
     return out;
 }
 
+std::wstring currentExecutablePath() {
+    std::wstring buf(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD len = ::GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
+        if (len == 0) {
+            return {};
+        }
+        if (len < buf.size() - 1) {
+            buf.resize(len);
+            return buf;
+        }
+        buf.resize(buf.size() * 2);
+    }
+}
+
 std::string buildRedactedDetails(const ClipboardSnapshot& snap) {
     std::ostringstream oss;
     oss << snap.summary;
@@ -77,6 +92,26 @@ void PasteCoordinator::initialize(bool installWin32Hooks) {
         ruleEngine_.setConfig(loaded.ruleConfig);
         riskEngine_.setThresholds({loaded.safeMaxScore, loaded.warningMaxScore});
         trustedApps_.setEntries(db_.loadTrustedApps());
+    }
+
+    // Ensure Clipboard Security Guard itself is in the trusted apps list so pasting
+    // into its own Settings / Test Sandbox never triggers a self-prompt.
+    const std::wstring selfPath = currentExecutablePath();
+    const std::wstring selfNorm = platform::win::ForegroundProcessResolver::normalizeExecutablePath(selfPath);
+    if (!selfNorm.empty()) {
+        bool alreadyListed = false;
+        {
+            std::lock_guard lock(engineMutex_);
+            for (const auto& entry : trustedApps_.entries()) {
+                if (entry.normalizedPath == selfNorm) {
+                    alreadyListed = true;
+                    break;
+                }
+            }
+        }
+        if (!alreadyListed) {
+            addTrustedApp(selfPath, "Clipboard Security Guard", "Self (auto-trusted)");
+        }
     }
 
     if (loaded.historyEnabled && loaded.retentionDays > 0) {
@@ -161,9 +196,11 @@ bool PasteCoordinator::startMonitoring(bool installWin32Hooks) {
         return false;
     }
 
-    // Analyze initial clipboard state safely without modifying it.
-    handleClipboardCapture(platform::win::ClipboardListener::readCurrentClipboard(
-        clipboardListener_.hwnd(), settings().maxTextBytes));
+    // Analyze initial clipboard state safely without modifying it or triggering CopyGuard.
+    handleClipboardCapture(
+        platform::win::ClipboardListener::readCurrentClipboard(
+            clipboardListener_.hwnd(), settings().maxTextBytes),
+        true);
 
     const bool hookOk = keyboardHook_.install([this](const platform::win::PasteIntentEvent& evt) {
         return handleHookPasteIntent(evt);
@@ -345,11 +382,15 @@ void PasteCoordinator::setStatus(GuardStatus status, const QString& detail) {
     }, Qt::QueuedConnection);
 }
 
-void PasteCoordinator::handleClipboardCapture(ClipboardCapture&& capture) {
+void PasteCoordinator::handleClipboardCapture(ClipboardCapture&& capture, bool isInitialRead) {
     // Ignore clipboard updates caused by our own CopyGuard clear/restore operations.
     const std::uint32_t ignoredSeq = ignoredSelfSequence_.load(std::memory_order_acquire);
-    if (ignoredSeq != 0 && capture.sequenceNumber == ignoredSeq) {
-        ignoredSelfSequence_.store(0, std::memory_order_release);
+    if ((ignoredSeq != 0 && capture.sequenceNumber == ignoredSeq) ||
+        (win32HooksEnabled_ && clipboardListener_.hwnd() != nullptr &&
+         ::GetClipboardOwner() == clipboardListener_.hwnd())) {
+        if (ignoredSeq != 0 && capture.sequenceNumber == ignoredSeq) {
+            ignoredSelfSequence_.store(0, std::memory_order_release);
+        }
         ClipboardSnapshotService::secureErase(capture.utf8Text);
         return;
     }
@@ -369,8 +410,9 @@ void PasteCoordinator::handleClipboardCapture(ClipboardCapture&& capture) {
         }
     }
 
-    // In CopyGuard mode, hold a transient in-memory copy of text so we can quarantine & restore on approval.
-    if (protectionMode() == policy::ProtectionMode::CopyGuard &&
+    // In CopyGuard mode, hold a transient in-memory copy ONLY for new copies (never for pre-existing
+    // clipboard content read on startup/resume).
+    if (!isInitialRead && protectionMode() == policy::ProtectionMode::CopyGuard &&
         capture.status == ClipboardReadStatus::Ok && !capture.utf8Text.empty()) {
         std::lock_guard lock(quarantineMutex_);
         ClipboardSnapshotService::secureErase(pendingCopyUtf8_);
@@ -449,6 +491,19 @@ void PasteCoordinator::handleAnalysisCompleted(ClipboardSnapshot&& snapshot) {
             if (!flagged || qText.empty()) {
                 ClipboardSnapshotService::secureErase(qText);
                 return;
+            }
+
+            // Never re-prompt for the exact content the user just approved in CopyGuard!
+            {
+                std::lock_guard lock(quarantineMutex_);
+                if (!approvedCopyHash_.empty()) {
+                    if (approvedCopyHash_ == snap.contentHash) {
+                        approvedCopyHash_.clear();
+                        ClipboardSnapshotService::secureErase(qText);
+                        return;
+                    }
+                    approvedCopyHash_.clear();
+                }
             }
 
             // Check policy for Warning / Critical action
@@ -647,6 +702,13 @@ void PasteCoordinator::resolveConfirmation(std::uint64_t requestId, Confirmation
                 state->destination.executablePath,
                 wideToUtf8Lossy(state->destination.executableName),
                 "Trusted from Copy Guard prompt");
+        }
+
+        // Mark this content hash as just-approved BEFORE restoring clipboard so
+        // any delayed/bumped WM_CLIPBOARDUPDATE from OS/Clipboard History never re-prompts.
+        {
+            std::lock_guard lock(quarantineMutex_);
+            approvedCopyHash_ = state->snapshot.contentHash;
         }
 
         if (win32HooksEnabled_ && !state->quarantinedUtf8.empty()) {

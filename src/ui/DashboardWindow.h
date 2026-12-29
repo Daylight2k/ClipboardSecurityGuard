@@ -1,6 +1,7 @@
 #pragma once
 
 #include "enforcement/PasteCoordinator.h"
+#include "ui/GifBannerWidget.h"
 #include "ui/HistoryWidget.h"
 #include "ui/ModeSegmentedSwitch.h"
 #include "ui/SettingsWindow.h"
@@ -57,6 +58,7 @@ private:
     QLabel* criticalTodayValue_ = nullptr;
 
     HistoryWidget* historyWidget_ = nullptr;
+    GifBannerWidget* gifBanner_ = nullptr;
 
     enforcement::GuardStatus lastStatus_ = enforcement::GuardStatus::Paused;
     QString lastDetail_;

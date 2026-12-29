@@ -41,6 +41,8 @@ bool Application::start(bool showDashboardOnLaunch) {
     connect(coordinator_.get(), &enforcement::PasteCoordinator::statusChanged,
             dashboard_.get(), &ui::DashboardWindow::updateStatus);
     connect(coordinator_.get(), &enforcement::PasteCoordinator::protectionModeChanged,
+            tray_.get(), &ui::TrayController::updateProtectionMode);
+    connect(coordinator_.get(), &enforcement::PasteCoordinator::protectionModeChanged,
             dashboard_.get(), &ui::DashboardWindow::updateProtectionMode);
     connect(coordinator_.get(), &enforcement::PasteCoordinator::snapshotAnalyzed,
             this, &Application::onSnapshotAnalyzed);
@@ -58,6 +60,18 @@ bool Application::start(bool showDashboardOnLaunch) {
         dashboard_->show();
         dashboard_->raise();
         dashboard_->activateWindow();
+    });
+    connect(tray_.get(), &ui::TrayController::cycleModeRequested, this, [this]() {
+        if (!coordinator_) return;
+        // Cycle: Off -> Paste Guard -> Copy Guard -> Off (UniKey style)
+        if (!coordinator_->isMonitoring()) {
+            coordinator_->setProtectionMode(policy::ProtectionMode::PasteGuard);
+            coordinator_->startMonitoring(true);
+        } else if (coordinator_->protectionMode() == policy::ProtectionMode::PasteGuard) {
+            coordinator_->setProtectionMode(policy::ProtectionMode::CopyGuard);
+        } else {
+            coordinator_->pauseMonitoring();
+        }
     });
     connect(tray_.get(), &ui::TrayController::toggleMonitoringRequested, this, &Application::onToggleMonitoring);
     connect(tray_.get(), &ui::TrayController::openTrustedAppsRequested, this, [this]() {
@@ -104,6 +118,7 @@ bool Application::start(bool showDashboardOnLaunch) {
     });
 
     coordinator_->initialize(true);
+    tray_->updateProtectionMode(coordinator_->protectionMode());
     tray_->show();
 
     if (showDashboardOnLaunch) {
@@ -140,7 +155,7 @@ void Application::onSnapshotAnalyzed(const ClipboardSnapshot& snapshot) {
         const QString lvl = (snapshot.riskLevel == RiskLevel::Critical)
             ? ui::I18n::tr("severity.critical")
             : ui::I18n::tr("severity.warning");
-        tray_->updateRecentAlert(QString("%1 (%2/100)").arg(lvl).arg(snapshot.riskScore));
+        tray_->updateRecentAlert(lvl);
     }
 }
 
@@ -179,11 +194,11 @@ void Application::onMonitorOnlyAlert(const QString& title, const QString& body) 
         QString locBody;
         if (body.startsWith("notif.monitor_only_body|")) {
             const QStringList parts = body.split('|');
-            if (parts.size() >= 3) {
+            if (parts.size() >= 2) {
                 const QString riskLoc = (parts[1] == "Critical")
                     ? ui::I18n::tr("severity.critical")
                     : ui::I18n::tr("severity.warning");
-                locBody = ui::I18n::tr("notif.monitor_only_body").arg(riskLoc, parts[2]);
+                locBody = ui::I18n::tr("notif.monitor_only_body").arg(riskLoc);
             }
         }
         if (locBody.isEmpty()) {

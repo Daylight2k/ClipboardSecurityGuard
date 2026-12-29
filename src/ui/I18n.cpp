@@ -78,6 +78,26 @@ const std::unordered_map<std::string_view, Entry>& table() {
 
         // Tray
         {"tray.open_dashboard", {"Open Dashboard", "Mở Bảng điều khiển", "대시보드 열기"}},
+        {"tray.tooltip_off", {
+            "Clipboard Security Guard — Off\nClick: Paste Guard | Double-click: Open | Right-click: Menu",
+            "Clipboard Security Guard — Đang tắt\nClick: Chặn dán | Double-click: Mở app | Click phải: Menu",
+            "Clipboard Security Guard — 꺼짐\n클릭: 붙여넣기 차단 | 더블클릭: 앱 열기 | 우클릭: 메뉴"}},
+        {"tray.tooltip_paste", {
+            "Clipboard Security Guard — Paste Guard\nClick: Copy Guard | Double-click: Open | Right-click: Menu",
+            "Clipboard Security Guard — Chặn dán (Paste)\nClick: Chặn copy | Double-click: Mở app | Click phải: Menu",
+            "Clipboard Security Guard — 붙여넣기 차단\n클릭: 복사 차단 | 더블클릭: 앱 열기 | 우클릭: 메뉴"}},
+        {"tray.tooltip_copy", {
+            "Clipboard Security Guard — Copy Guard\nClick: Turn Off | Double-click: Open | Right-click: Menu",
+            "Clipboard Security Guard — Chặn copy (Copy)\nClick: Tắt | Double-click: Mở app | Click phải: Menu",
+            "Clipboard Security Guard — 복사 차단\n클릭: 끄기 | 더블클릭: 앱 열기 | 우클릭: 메뉴"}},
+        {"tray.tooltip_degraded", {
+            "Clipboard Security Guard — Degraded (Monitor-Only)\nClick: cycle mode | Double-click: Open | Right-click: Menu",
+            "Clipboard Security Guard — Giảm cấp (Chỉ theo dõi)\nClick: đổi chế độ | Double-click: Mở app | Click phải: Menu",
+            "Clipboard Security Guard — 제한 모드 (모니터링 전용)\n클릭: 모드 전환 | 더블클릭: 앱 열기 | 우클릭: 메뉴"}},
+        {"tray.tooltip_error", {
+            "Clipboard Security Guard — Error\nClick: retry | Double-click: Open | Right-click: Menu",
+            "Clipboard Security Guard — Lỗi\nClick: thử lại | Double-click: Mở app | Click phải: Menu",
+            "Clipboard Security Guard — 오류\n클릭: 다시 시도 | 더블클릭: 앱 열기 | 우클릭: 메뉴"}},
         {"tray.monitoring_on", {"Monitoring: On (Pause)", "Giám sát: Bật (Tạm dừng)", "모니터링: 켜짐 (일시 중지)"}},
         {"tray.monitoring_degraded", {"Monitoring: Degraded (Pause)", "Giám sát: Giảm cấp (Tạm dừng)", "모니터링: 제한 모드 (일시 중지)"}},
         {"tray.monitoring_paused", {"Monitoring: Paused (Resume)", "Giám sát: Tạm dừng (Tiếp tục)", "모니터링: 일시 중지 (재개)"}},
@@ -101,10 +121,10 @@ const std::unordered_map<std::string_view, Entry>& table() {
         {"dash.btn_settings", {"Settings && Rules…", "Cài đặt && Quy tắc…", "설정 및 규칙…"}},
         {"dash.btn_diag", {"Diagnostics && Local Test…", "Chẩn đoán && Kiểm tra nhanh…", "진단 및 로컬 테스트…"}},
         {"dash.recent_events", {"<b>Recent Security Events (Redacted)</b>", "<b>Sự kiện bảo mật gần đây (Đã che dữ liệu nhạy cảm)</b>", "<b>최근 보안 이벤트 (민감 정보 가림 처리됨)</b>"}},
-        {"risk.safe", {"Safe (%1/100)", "An toàn (%1/100)", "안전 (%1/100)"}},
+        {"risk.safe", {"Safe", "An toàn", "안전"}},
         {"risk.safe_short", {"Safe", "An toàn", "안전"}},
-        {"risk.warning", {"Warning (%1/100)", "Cảnh báo (%1/100)", "경고 (%1/100)"}},
-        {"risk.critical", {"Critical (%1/100)", "Nguy hiểm (%1/100)", "치명적 (%1/100)"}},
+        {"risk.warning", {"Warning", "Cảnh báo", "경고"}},
+        {"risk.critical", {"Critical", "Nguy hiểm", "치명적"}},
         {"risk.unsupported", {"Unsupported / Too Large", "Không hỗ trợ / Quá lớn", "지원되지 않음 / 크기 초과"}},
         {"risk.unknown", {"Unknown", "Không xác định", "알 수 없음"}},
 
@@ -126,9 +146,9 @@ const std::unordered_map<std::string_view, Entry>& table() {
             "Phát hiện dán nội dung nhạy cảm (Chỉ theo dõi)",
             "민감한 붙여넣기 감지됨 (모니터링 전용)"}},
         {"notif.monitor_only_body", {
-            "Enforcement hook is unavailable. Risk: %1 (%2/100).",
-            "Hook bàn phím không khả dụng nên không thể chặn. Mức rủi ro: %1 (%2/100).",
-            "차단 훅을 사용할 수 없습니다. 위험도: %1 (%2/100)."}},
+            "Enforcement hook is unavailable. Risk: %1.",
+            "Hook bàn phím không khả dụng nên không thể chặn. Mức rủi ro: %1.",
+            "차단 훅을 사용할 수 없습니다. 위험도: %1."}},
 
         // Destination fallbacks & invalidation
         {"dest.unknown_elevated", {
@@ -211,51 +231,51 @@ const std::unordered_map<std::string_view, Entry>& table() {
         {"confirm.title", {"Clipboard Security Guard — Confirm Paste", "Clipboard Security Guard — Xác nhận dán (Paste)", "Clipboard Security Guard — 붙여넣기 확인"}},
         {"confirm.copy_title", {"Clipboard Security Guard — Confirm Copy", "Clipboard Security Guard — Xác nhận sao chép (Copy)", "Clipboard Security Guard — 복사 확인"}},
         {"confirm.copy_banner_critical", {
-            "CRITICAL — Sensitive text copied and quarantined (Risk Score: %1 / 100)",
-            "NGUY HIỂM — Đã chặn nội dung nhạy cảm vừa sao chép (Điểm rủi ro: %1 / 100)",
-            "치명적 — 민감한 텍스트 복사가 차단 및 격리됨 (위험 점수: %1 / 100)"}},
+            "CRITICAL — Sensitive text copied",
+            "NGUY HIỂM — Đã chặn nội dung nhạy cảm vừa sao chép",
+            "치명적 — 민감한 텍스트 복사가 차단됨"}},
         {"confirm.copy_banner_warning", {
-            "WARNING — Possibly sensitive text copied and quarantined (Risk Score: %1 / 100)",
-            "CẢNH BÁO — Đã tạm giữ nội dung có thể nhạy cảm vừa sao chép (Điểm rủi ro: %1 / 100)",
-            "경고 — 민감할 수 있는 텍스트 복사가 격리됨 (위험 점수: %1 / 100)"}},
+            "WARNING — Possibly sensitive text copied",
+            "CẢNH BÁO — Đã tạm giữ nội dung có thể nhạy cảm",
+            "경고 — 민감할 수 있는 텍스트 복사가 격리됨"}},
         {"confirm.copy_sub_critical", {
-            "Clipboard has been cleared temporarily so it cannot be pasted (including via Right-Click -> Paste). Choose whether to allow keeping this text in your clipboard or block it.",
-            "Clipboard đã được tạm xóa để tránh dán nhầm (kể cả bằng Chuột phải -> Paste). Hãy chọn cho phép khôi phục lại vào Clipboard hoặc chặn hoàn toàn.",
-            "우클릭 붙여넣기를 포함한 실수 유출을 막기 위해 클립보드를 임시로 비웠습니다. 클립보드에 복원할지 차단할지 선택하세요."}},
+            "Clipboard has been cleared temporarily so it cannot be pasted. Restore or keep blocked?",
+            "Clipboard đã được tạm xóa để tránh dán nhầm. Chọn khôi phục lại hay chặn hoàn toàn?",
+            "실수 유출을 막기 위해 클립보드를 임시로 비웠습니다. 복원할지 차단할지 선택하세요."}},
         {"confirm.copy_sub_warning", {
-            "Clipboard has been cleared temporarily because internal or identifying information was detected. Choose whether to restore it to your clipboard or keep it blocked.",
-            "Clipboard đã được tạm xóa do phát hiện thông tin nội bộ hoặc định danh. Hãy chọn khôi phục lại vào Clipboard hoặc tiếp tục chặn.",
-            "내부 정보 또는 식별 정보가 감지되어 클립보드를 임시로 비웠습니다. 클립보드에 복원할지 차단할지 선택하세요."}},
+            "Internal or identifying information was detected. Restore to clipboard or keep blocked?",
+            "Phát hiện thông tin nội bộ hoặc định danh. Chọn khôi phục lại hay tiếp tục chặn?",
+            "내부 정보 또는 식별 정보가 감지되었습니다. 복원할지 차단할지 선택하세요."}},
         {"confirm.copy_src_html", {
-            "<b>Source App:</b> %1<br><b>Executable:</b> %2<br><b>Mode:</b> Copy Guard (text only)",
-            "<b>Ứng dụng nguồn:</b> %1<br><b>Tệp thực thi:</b> %2<br><b>Chế độ:</b> Chặn copy (chỉ văn bản)",
-            "<b>원본 앱:</b> %1<br><b>실행 파일:</b> %2<br><b>모드:</b> 복사 차단 (텍스트 전용)"}},
-        {"confirm.copy_btn_allow", {"Allow & Restore to Clipboard", "Cho phép giữ trong Clipboard", "허용 및 클립보드 복원"}},
-        {"confirm.copy_btn_block", {"Block & Keep Cleared", "Chặn & Xóa khỏi Clipboard", "차단 및 비우기 유지"}},
+            "<b>Source:</b> %1",
+            "<b>Nguồn:</b> %1",
+            "<b>원본 앱:</b> %1"}},
+        {"confirm.copy_btn_allow", {"Allow && Restore to Clipboard", "Cho phép giữ trong Clipboard", "허용 및 클립보드 복원"}},
+        {"confirm.copy_btn_block", {"Block && Keep Cleared", "Chặn && Xóa khỏi Clipboard", "차단 및 비우기 유지"}},
         {"confirm.banner_critical", {
-            "CRITICAL — Sensitive content may be pasted (Risk Score: %1 / 100)",
-            "NGUY HIỂM — Nội dung nhạy cảm sắp được dán (Điểm rủi ro: %1 / 100)",
-            "치명적 — 민감한 내용이 붙여넣기될 수 있습니다 (위험 점수: %1 / 100)"}},
+            "CRITICAL — Sensitive content may be pasted",
+            "NGUY HIỂM — Nội dung nhạy cảm sắp được dán",
+            "치명적 — 민감한 내용이 붙여넣기될 수 있습니다"}},
         {"confirm.banner_warning", {
-            "WARNING — Possibly sensitive content may be pasted (Risk Score: %1 / 100)",
-            "CẢNH BÁO — Nội dung có thể nhạy cảm sắp được dán (Điểm rủi ro: %1 / 100)",
-            "경고 — 민감할 수 있는 내용이 붙여넣기될 수 있습니다 (위험 점수: %1 / 100)"}},
+            "WARNING — Possibly sensitive content may be pasted",
+            "CẢNH BÁO — Nội dung có thể nhạy cảm sắp được dán",
+            "경고 — 민감할 수 있는 내용이 붙여넣기될 수 있습니다"}},
         {"confirm.sub_critical", {
-            "Clipboard content appears to contain a credential or high-impact secret. The destination application is not in your trusted list.",
-            "Nội dung clipboard có dấu hiệu chứa mật khẩu, khóa bí mật hoặc thông tin xác thực. Ứng dụng đích chưa nằm trong danh sách tin cậy.",
-            "클립보드 내용에 자격 증명 또는 중요 비밀 정보가 포함되어 있는 것으로 보입니다. 대상 앱이 신뢰 목록에 없습니다."}},
+            "Clipboard appears to contain a secret or credential. Destination is not trusted.",
+            "Nội dung clipboard có dấu hiệu chứa bí mật hoặc thông tin xác thực.",
+            "클립보드에 자격 증명 또는 비밀 정보가 포함되어 있는 것으로 보입니다."}},
         {"confirm.sub_warning", {
-            "Clipboard content appears to contain internal or identifying information. The destination application is not in your trusted list.",
-            "Nội dung clipboard có dấu hiệu chứa thông tin nội bộ hoặc dữ liệu định danh. Ứng dụng đích chưa nằm trong danh sách tin cậy.",
-            "클립보드 내용에 내부 정보 또는 개인 식별 정보가 포함되어 있는 것으로 보입니다. 대상 앱이 신뢰 목록에 없습니다."}},
+            "Clipboard appears to contain internal or identifying information.",
+            "Nội dung clipboard có dấu hiệu chứa thông tin nội bộ hoặc định danh.",
+            "클립보드에 내부 정보 또는 식별 정보가 포함되어 있는 것으로 보입니다."}},
         {"confirm.dest_html", {
-            "<b>Destination:</b> %1<br><b>Executable:</b> %2<br><b>Shortcut:</b> %3",
-            "<b>Ứng dụng đích:</b> %1<br><b>Tệp thực thi:</b> %2<br><b>Phím tắt:</b> %3",
-            "<b>대상 앱:</b> %1<br><b>실행 파일:</b> %2<br><b>단축키:</b> %3"}},
+            "<b>Source:</b> %1  →  <b>Destination:</b> %2",
+            "<b>Nguồn:</b> %1  →  <b>Đích:</b> %2",
+            "<b>원본:</b> %1  →  <b>대상:</b> %2"}},
         {"confirm.findings_title", {
-            "<b>Detected findings (redacted):</b>",
-            "<b>Các phát hiện (đã che bí mật):</b>",
-            "<b>감지된 항목 (가림 처리됨):</b>"}},
+            "<b>Findings:</b>",
+            "<b>Các phát hiện:</b>",
+            "<b>감지된 항목:</b>"}},
         {"confirm.countdown", {
             "One-time approval expires in %1s. Any clipboard or window change cancels this request.",
             "Xác nhận dùng 1 lần sẽ hết hạn sau %1 giây. Mọi thay đổi clipboard hoặc cửa sổ sẽ hủy yêu cầu này.",
@@ -280,8 +300,7 @@ const std::unordered_map<std::string_view, Entry>& table() {
         {"settings.back_btn", {"Back to Dashboard", "Quay lại Bảng điều khiển", "대시보드로 돌아가기"}},
         {"settings.tab_general", {"General && Policy", "Chung && Chính sách", "일반 및 정책"}},
         {"settings.tab_trusted", {"Trusted Apps", "Ứng dụng tin cậy", "신뢰할 수 있는 앱"}},
-        {"settings.tab_rules", {"Detection Rules", "Quy tắc phát hiện", "감지 규칙"}},
-        {"settings.tab_domains", {"Domains && Keywords", "Tên miền && Từ khóa", "도메인 및 키워드"}},
+        {"settings.tab_rules", {"Rules && Keywords", "Quy tắc && Từ khóa", "규칙 및 키워드"}},
         {"settings.tab_history", {"History && Retention", "Lịch sử && Lưu trữ", "기록 및 보관"}},
         {"settings.tab_diag", {"Diagnostics && Test", "Chẩn đoán && Kiểm thử", "진단 및 테스트"}},
 
@@ -291,6 +310,18 @@ const std::unordered_map<std::string_view, Entry>& table() {
         {"unit.mb", {"MB", "MB", "MB"}},
         {"unit.points", {"/ 100", "/ 100", "/ 100"}},
         {"settings.conf_severity", {"Custom keywords severity:", "Mức độ từ khóa tùy chỉnh:", "사용자 지정 키워드 심각도:"}},
+
+        // Short rule names for checkboxes (EN / VI / KO)
+        {"rule.name.SECRET_PRIVATE_KEY", {"PEM Private Key", "Khóa riêng tư PEM", "PEM 개인 키"}},
+        {"rule.name.SSH_PRIVATE_KEY", {"OpenSSH Private Key", "Khóa riêng tư OpenSSH", "OpenSSH 개인 키"}},
+        {"rule.name.DATABASE_CONNECTION_STRING", {"Database Connection String", "Chuỗi kết nối CSDL", "데이터베이스 연결 문자열"}},
+        {"rule.name.SECRET_CLOUD_CREDENTIAL", {"Cloud Tokens (AWS, GitHub, Slack…)", "Token đám mây (AWS, GitHub, Slack…)", "클라우드 토큰 (AWS, GitHub, Slack…)"}},
+        {"rule.name.SECRET_BEARER_TOKEN", {"Bearer Token", "Mã xác thực Bearer Token", "Bearer 토큰"}},
+        {"rule.name.SECRET_GENERIC_API_KEY", {"API Key (sk-…, api_key=…)", "Khóa API phổ biến (sk-…)", "API 키 (sk-…, api_key=…)"}},
+        {"rule.name.SECRET_PASSWORD_ASSIGNMENT", {"Password Assignment (password=…)", "Biểu thức gán mật khẩu (password=…)", "비밀번호 할당 (password=…)"}},
+        {"rule.name.SECRET_JWT", {"JWT Token (3-part)", "Chuỗi mã thông báo JWT", "JWT 토큰 (3파트)"}},
+        {"rule.name.PERSONAL_DATA_EMAIL", {"Email Address", "Địa chỉ Email", "이메일 주소"}},
+        {"rule.name.PERSONAL_DATA_PHONE", {"Phone Number", "Số điện thoại", "전화번호"}},
 
         // Rule descriptions (EN / VI / KO)
         {"rule.desc.SECRET_PRIVATE_KEY", {
@@ -325,30 +356,14 @@ const std::unordered_map<std::string_view, Entry>& table() {
             "Detects three-part JWT-like tokens",
             "Phát hiện chuỗi mã thông báo JWT (3 phần)",
             "3파트 JWT 형식 토큰 감지"}},
-        {"rule.desc.SOURCE_CONFIDENTIAL_MARKER", {
-            "Detects configured warning labels and custom warning keywords",
-            "Phát hiện nhãn tài liệu mật và từ khóa cảnh báo (Warning) tùy chỉnh",
-            "설정된 경고 기밀 표시 및 사용자 지정 경고 키워드 감지"}},
-        {"rule.desc.CUSTOM_CRITICAL_KEYWORD", {
-            "Detects user-defined critical keywords (high risk)",
-            "Phát hiện từ khóa nguy hiểm (Critical) do bạn tự thêm",
-            "사용자가 추가한 치명적(Critical) 키워드 감지"}},
-        {"rule.desc.INTERNAL_URL", {
-            "Detects configured internal intranet URLs",
-            "Phát hiện đường dẫn URL nội bộ đã cấu hình",
-            "설정된 내부 인트라넷 URL 감지"}},
-        {"rule.desc.INTERNAL_HOSTNAME", {
-            "Detects configured internal DNS suffixes",
-            "Phát hiện tên máy chủ có hậu tố DNS nội bộ (.corp, .internal...)",
-            "설정된 내부 DNS 접미사 호스트명 감지 (.corp, .internal...)"}},
-        {"rule.desc.INTERNAL_IP", {
-            "Detects RFC1918 private IPv4 and private IPv6 addresses",
-            "Phát hiện địa chỉ IP mạng nội bộ (10.x, 172.16-31.x, 192.168.x)",
-            "사설/내부 IP 주소 감지 (10.x, 172.16-31.x, 192.168.x)"}},
-        {"rule.desc.CODE_REPOSITORY_PATH", {
-            "Detects configured internal source tree paths",
-            "Phát hiện đường dẫn thư mục mã nguồn nội bộ đã cấu hình",
-            "설정된 내부 소스 코드 저장소 경로 감지"}},
+        {"rule.desc.CUSTOM_CRITICAL_PATTERN", {
+            "Detects configured critical keywords, wildcards, and internal IP ranges",
+            "Phát hiện từ khóa, mẫu wildcard (*) hoặc dải IP nội bộ mức Nguy hiểm",
+            "설정된 치명적 키워드, 와일드카드(*) 및 내부 IP 대역 감지"}},
+        {"rule.desc.CUSTOM_WARNING_PATTERN", {
+            "Detects configured warning keywords, domains, paths, wildcards, and IP ranges",
+            "Phát hiện từ khóa, tên miền, đường dẫn, wildcard (*) hoặc IP mức Cảnh báo",
+            "설정된 경고 키워드, 도메인, 경로, 와일드카드(*) 및 IP 감지"}},
         {"rule.desc.PERSONAL_DATA_EMAIL", {
             "Detects email addresses",
             "Phát hiện địa chỉ email cá nhân / công ty",
@@ -387,11 +402,30 @@ const std::unordered_map<std::string_view, Entry>& table() {
         {"settings.col_severity", {"Severity", "Mức độ", "심각도"}},
         {"settings.col_desc", {"Description", "Mô tả", "설명"}},
 
-        {"settings.dns_suffixes", {"Internal DNS suffixes (one per line):", "Hậu tố DNS nội bộ (mỗi dòng 1 mục):", "내부 DNS 접미사 (줄당 하나):"}},
-        {"settings.int_domains", {"Internal URL domains (one per line):", "Tên miền URL nội bộ (mỗi dòng 1 mục):", "내부 URL 도메인 (줄당 하나):"}},
-        {"settings.conf_markers", {"Custom Warning keywords (one per line):", "Từ khóa Cảnh báo — Warning (mỗi dòng 1 mục):", "사용자 지정 경고(Warning) 키워드 (줄당 하나):"}},
-        {"settings.crit_keywords", {"Custom Critical keywords (one per line):", "Từ khóa Nguy hiểm — Critical (mỗi dòng 1 mục):", "사용자 지정 치명적(Critical) 키워드 (줄당 하나):"}},
-        {"settings.repo_paths", {"Internal code repo paths (one per line):", "Đường dẫn thư mục mã nguồn nội bộ (mỗi dòng 1 mục):", "내부 코드 저장소 경로 (줄당 하나):"}},
+        {"settings.crit_section_desc", {
+            "High-risk secrets, internal IPs, and critical patterns requiring prominent confirmation",
+            "Bí mật quan trọng, dải IP nội bộ và mẫu nguy hiểm cần cảnh báo nổi bật",
+            "강조 확인이 필요한 고위험 비밀 정보, 내부 IP 및 치명적 패턴"}},
+        {"settings.crit_patterns_label", {
+            "Critical keywords, internal IPs & wildcard patterns (one per line):",
+            "Từ khóa, IP nội bộ & mẫu Nguy hiểm (mỗi dòng 1 mục — hỗ trợ * và CIDR):",
+            "치명적 키워드, 내부 IP 및 와일드카드 패턴 (줄당 하나):"}},
+        {"settings.crit_patterns_placeholder", {
+            "Example: 10.1*, 192.168.1.*, 10.0.0.0/8, SECRET-KEY-*",
+            "Ví dụ: 10.1*, 192.168.1.*, 10.0.0.0/8, SECRET-KEY-*",
+            "예: 10.1*, 192.168.1.*, 10.0.0.0/8, SECRET-KEY-*"}},
+        {"settings.warn_section_desc", {
+            "Personal data and custom warning patterns requiring standard confirmation",
+            "Dữ liệu cá nhân và các từ khóa / tên miền / đường dẫn nội bộ mức Cảnh báo",
+            "일반 확인이 필요한 개인정보 및 사용자 지정 경고 패턴"}},
+        {"settings.warn_patterns_label", {
+            "Warning keywords, domains, paths, IPs & wildcards (one per line):",
+            "Từ khóa, tên miền, đường dẫn, IP & mẫu Cảnh báo (mỗi dòng 1 mục — hỗ trợ *):",
+            "경고 키워드, 도메인, 경로, IP 및 와일드카드 (줄당 하나):"}},
+        {"settings.warn_patterns_placeholder", {
+            "Example: INTERNAL ONLY, *.corp, C:\\Work\\*, 192.168.*",
+            "Ví dụ: INTERNAL ONLY, *.corp, C:\\Work\\*, 192.168.*",
+            "예: INTERNAL ONLY, *.corp, C:\\Work\\*, 192.168.*"}},
 
         {"settings.hist_enable", {"Record redacted security event history in local SQLite database", "Lưu lịch sử sự kiện đã che bí mật vào SQLite cục bộ", "가림 처리된 보안 이벤트 기록을 로컬 SQLite에 저장"}},
         {"settings.hist_retention", {"Event retention:", "Thời gian lưu lịch sử:", "기록 보관 기간:"}},

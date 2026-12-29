@@ -115,7 +115,7 @@ private:
     };
 
     void setStatus(GuardStatus status, const QString& detail);
-    void handleClipboardCapture(ClipboardCapture&& capture);
+    void handleClipboardCapture(ClipboardCapture&& capture, bool isInitialRead = false);
     void handleAnalysisCompleted(ClipboardSnapshot&& snapshot);
     bool handleHookPasteIntent(const platform::win::PasteIntentEvent& evt);
     void processPasteIntentOnUiThread(
@@ -156,6 +156,7 @@ private:
     std::uint32_t pendingCopySeq_ = 0;
     std::string pendingCopyUtf8_;
     std::optional<ProcessIdentity> pendingCopySource_;
+    std::string approvedCopyHash_;
     std::atomic<std::uint32_t> ignoredSelfSequence_{0};
 
     std::atomic<std::uint32_t> flaggedSequence_{0};

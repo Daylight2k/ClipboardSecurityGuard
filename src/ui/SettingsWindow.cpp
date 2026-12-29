@@ -14,6 +14,7 @@
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QFrame>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QIcon>
@@ -194,7 +195,13 @@ SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidg
         "QPushButton:hover { background-color: #e5e9f0; border-color: #bfc7d4; }"
         "QPushButton:pressed { background-color: #dce2ec; }");
 
-    connect(backBtn_, &QPushButton::clicked, this, &SettingsWindow::closeRequested);
+    connect(backBtn_, &QPushButton::clicked, this, [this]() {
+        if (autoSaveTimer_.isActive()) {
+            autoSaveTimer_.stop();
+            persistSettings();
+        }
+        emit closeRequested();
+    });
 
     // Unified seamless pill tab strip (click-and-drag or wheel to scroll horizontally)
     tabScroll_ = new QScrollArea(topCard);
@@ -236,7 +243,6 @@ SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidg
     buildGeneralTab();
     buildTrustedAppsTab();
     buildRulesTab();
-    buildDomainsTab();
     buildHistoryTab();
     buildDiagnosticsTab();
 
@@ -245,10 +251,27 @@ SettingsWindow::SettingsWindow(enforcement::PasteCoordinator& coordinator, QWidg
         pagesStack_->setCurrentIndex(0);
     }
 
-    buttonBox_ = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, this);
-    connect(buttonBox_, &QDialogButtonBox::accepted, this, &SettingsWindow::onSaveClicked);
-    connect(buttonBox_, &QDialogButtonBox::rejected, this, &SettingsWindow::closeRequested);
-    root->addWidget(buttonBox_);
+    autoSaveTimer_.setSingleShot(true);
+    autoSaveTimer_.setInterval(250);
+    connect(&autoSaveTimer_, &QTimer::timeout, this, &SettingsWindow::persistSettings);
+
+    // Wire instant auto-save for toggles/dropdowns and debounced auto-save for text/number edits
+    connect(languageCombo_, &QComboBox::currentIndexChanged, this, &SettingsWindow::persistSettings);
+    connect(protectionModeCombo_, &QComboBox::currentIndexChanged, this, &SettingsWindow::persistSettings);
+    connect(startWithWindowsCheck_, &QCheckBox::toggled, this, &SettingsWindow::persistSettings);
+    connect(startMonitoringCheck_, &QCheckBox::toggled, this, &SettingsWindow::persistSettings);
+    connect(trayNotificationsCheck_, &QCheckBox::toggled, this, &SettingsWindow::persistSettings);
+    connect(unknownIsExternalCheck_, &QCheckBox::toggled, this, &SettingsWindow::persistSettings);
+    connect(warningActionCombo_, &QComboBox::currentIndexChanged, this, &SettingsWindow::persistSettings);
+    connect(criticalActionCombo_, &QComboBox::currentIndexChanged, this, &SettingsWindow::persistSettings);
+    connect(approvalTtlSpin_, &QSpinBox::valueChanged, this, &SettingsWindow::scheduleAutoSave);
+    connect(maxTextKbSpin_, &QSpinBox::valueChanged, this, &SettingsWindow::scheduleAutoSave);
+
+    connect(criticalPatternsEdit_, &QPlainTextEdit::textChanged, this, &SettingsWindow::scheduleAutoSave);
+    connect(warningPatternsEdit_, &QPlainTextEdit::textChanged, this, &SettingsWindow::scheduleAutoSave);
+
+    connect(historyEnabledCheck_, &QCheckBox::toggled, this, &SettingsWindow::persistSettings);
+    connect(retentionCombo_, &QComboBox::currentIndexChanged, this, &SettingsWindow::persistSettings);
 
     retranslateUi();
     reloadFromCoordinator();
@@ -336,18 +359,6 @@ void SettingsWindow::buildGeneralTab() {
     maxTextKbSpin_->setSingleStep(1);
     maxTextKbSpin_->installEventFilter(noWheel);
 
-    safeMaxLabel_ = new QLabel(page);
-    safeMaxScoreSpin_ = new QSpinBox(page);
-    safeMaxScoreSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    safeMaxScoreSpin_->setRange(0, 89);
-    safeMaxScoreSpin_->installEventFilter(noWheel);
-
-    warnMaxLabel_ = new QLabel(page);
-    warningMaxScoreSpin_ = new QSpinBox(page);
-    warningMaxScoreSpin_->setButtonSymbols(QAbstractSpinBox::NoButtons);
-    warningMaxScoreSpin_->setRange(10, 99);
-    warningMaxScoreSpin_->installEventFilter(noWheel);
-
     form->addRow(languageLabel_, languageCombo_);
     form->addRow(protectionModeLabel_, protectionModeCombo_);
     form->addRow(startWithWindowsCheck_);
@@ -358,8 +369,6 @@ void SettingsWindow::buildGeneralTab() {
     form->addRow(critActionLabel_, criticalActionCombo_);
     form->addRow(ttlLabel_, makeShortNumberRow(approvalTtlSpin_, ttlUnitLabel_, page));
     form->addRow(maxTextLabel_, makeShortNumberRow(maxTextKbSpin_, maxTextUnitLabel_, page));
-    form->addRow(safeMaxLabel_, makeShortNumberRow(safeMaxScoreSpin_, safeMaxUnitLabel_, page));
-    form->addRow(warnMaxLabel_, makeShortNumberRow(warningMaxScoreSpin_, warnMaxUnitLabel_, page));
 
     addTabPage(page);
 }
@@ -398,59 +407,110 @@ void SettingsWindow::buildTrustedAppsTab() {
 }
 
 void SettingsWindow::buildRulesTab() {
-    auto* page = new QWidget(this);
-    auto* layout = new QVBoxLayout(page);
+    auto* outerPage = new QWidget(this);
+    auto* outerLay = new QVBoxLayout(outerPage);
+    outerLay->setContentsMargins(0, 0, 0, 0);
 
-    rulesTable_ = new QTableWidget(0, 4, page);
-    rulesTable_->verticalHeader()->setVisible(false);
-    rulesTable_->verticalHeader()->setDefaultSectionSize(48);
-    rulesTable_->setShowGrid(false);
-    rulesTable_->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    rulesTable_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Fixed);
-    rulesTable_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    rulesTable_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
-    rulesTable_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
-    rulesTable_->setColumnWidth(0, 52);
-    rulesTable_->setColumnWidth(2, 176);
-    rulesTable_->setSelectionMode(QAbstractItemView::NoSelection);
-    rulesTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    layout->addWidget(rulesTable_);
+    auto* scroll = new QScrollArea(outerPage);
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-    addTabPage(page);
-}
+    auto* content = new QWidget(scroll);
+    auto* layout = new QVBoxLayout(content);
+    layout->setContentsMargins(2, 2, 6, 4);
+    layout->setSpacing(12);
 
-void SettingsWindow::buildDomainsTab() {
-    auto* page = new QWidget(this);
-    auto* form = new QFormLayout(page);
-    form->setSpacing(10);
+    auto buildSectionCard = [&](bool isCritical,
+                                const std::vector<std::string>& ruleIds,
+                                QLabel*& badgeOut,
+                                QLabel*& descOut,
+                                QLabel*& patternsLabelOut,
+                                QPlainTextEdit*& patternsEditOut) {
+        auto* card = new QFrame(content);
+        card->setStyleSheet(isCritical
+            ? "QFrame { background-color: #ffffff; border: 1px solid #fecaca; border-radius: 10px; }"
+            : "QFrame { background-color: #ffffff; border: 1px solid #fde68a; border-radius: 10px; }");
+        auto* cardLay = new QVBoxLayout(card);
+        cardLay->setContentsMargins(14, 12, 14, 14);
+        cardLay->setSpacing(10);
 
-    dnsSuffixesLabel_ = new QLabel(page);
-    dnsSuffixesEdit_ = new QPlainTextEdit(page);
-    dnsSuffixesEdit_->setMaximumHeight(72);
+        auto* headerRow = new QHBoxLayout();
+        headerRow->setSpacing(10);
 
-    internalDomainsLabel_ = new QLabel(page);
-    internalDomainsEdit_ = new QPlainTextEdit(page);
-    internalDomainsEdit_->setMaximumHeight(72);
+        badgeOut = new QLabel(card);
+        badgeOut->setStyleSheet(isCritical
+            ? "background-color: #fee2e2; color: #b91c1c; font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 10px; border: none;"
+            : "background-color: #fef3c7; color: #b45309; font-weight: 700; font-size: 12px; padding: 3px 10px; border-radius: 10px; border: none;");
 
-    confidentialMarkersLabel_ = new QLabel(page);
-    confidentialMarkersEdit_ = new QPlainTextEdit(page);
-    confidentialMarkersEdit_->setMaximumHeight(82);
+        descOut = new QLabel(card);
+        descOut->setWordWrap(true);
+        descOut->setStyleSheet("color: #64748b; font-size: 12px; border: none; background: transparent;");
 
-    criticalKeywordsLabel_ = new QLabel(page);
-    criticalKeywordsEdit_ = new QPlainTextEdit(page);
-    criticalKeywordsEdit_->setMaximumHeight(82);
+        headerRow->addWidget(badgeOut, 0);
+        headerRow->addWidget(descOut, 1);
+        cardLay->addLayout(headerRow);
 
-    repoPathsLabel_ = new QLabel(page);
-    repoPathsEdit_ = new QPlainTextEdit(page);
-    repoPathsEdit_->setMaximumHeight(72);
+        auto* grid = new QGridLayout();
+        grid->setHorizontalSpacing(18);
+        grid->setVerticalSpacing(8);
+        for (std::size_t i = 0; i < ruleIds.size(); ++i) {
+            auto* cb = new QCheckBox(card);
+            cb->setStyleSheet("border: none; background: transparent;");
+            connect(cb, &QCheckBox::toggled, this, &SettingsWindow::persistSettings);
+            ruleCheckboxes_[ruleIds[i]] = cb;
+            grid->addWidget(cb, static_cast<int>(i / 2), static_cast<int>(i % 2));
+        }
+        cardLay->addLayout(grid);
 
-    form->addRow(dnsSuffixesLabel_, dnsSuffixesEdit_);
-    form->addRow(internalDomainsLabel_, internalDomainsEdit_);
-    form->addRow(confidentialMarkersLabel_, confidentialMarkersEdit_);
-    form->addRow(criticalKeywordsLabel_, criticalKeywordsEdit_);
-    form->addRow(repoPathsLabel_, repoPathsEdit_);
+        patternsLabelOut = new QLabel(card);
+        patternsLabelOut->setStyleSheet("color: #1e293b; font-weight: 600; font-size: 12px; border: none; background: transparent; margin-top: 2px;");
+        cardLay->addWidget(patternsLabelOut);
 
-    addTabPage(page);
+        patternsEditOut = new QPlainTextEdit(card);
+        patternsEditOut->setMaximumHeight(86);
+        patternsEditOut->setMinimumHeight(68);
+        patternsEditOut->setStyleSheet(
+            "QPlainTextEdit { background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px; color: #0f172a; }"
+            "QPlainTextEdit:focus { border: 1px solid #2563eb; background-color: #ffffff; }");
+        cardLay->addWidget(patternsEditOut);
+
+        layout->addWidget(card);
+    };
+
+    buildSectionCard(
+        true,
+        {
+            "SECRET_PRIVATE_KEY",
+            "SSH_PRIVATE_KEY",
+            "DATABASE_CONNECTION_STRING",
+            "SECRET_CLOUD_CREDENTIAL",
+            "SECRET_BEARER_TOKEN",
+            "SECRET_GENERIC_API_KEY",
+            "SECRET_PASSWORD_ASSIGNMENT"
+        },
+        critSectionBadge_,
+        critSectionDesc_,
+        critPatternsLabel_,
+        criticalPatternsEdit_);
+
+    buildSectionCard(
+        false,
+        {
+            "SECRET_JWT",
+            "PERSONAL_DATA_EMAIL",
+            "PERSONAL_DATA_PHONE"
+        },
+        warnSectionBadge_,
+        warnSectionDesc_,
+        warnPatternsLabel_,
+        warningPatternsEdit_);
+
+    layout->addStretch(1);
+    scroll->setWidget(content);
+    outerLay->addWidget(scroll);
+
+    addTabPage(outerPage);
 }
 
 void SettingsWindow::buildHistoryTab() {
@@ -514,13 +574,12 @@ void SettingsWindow::retranslateUi() {
     backBtn_->setToolTip(I18n::tr("settings.back_btn"));
     backBtn_->setAccessibleName(I18n::tr("settings.back_btn"));
 
-    if (tabButtons_.size() >= 6) {
+    if (tabButtons_.size() >= 5) {
         tabButtons_[0]->setText(I18n::tr("settings.tab_general"));
         tabButtons_[1]->setText(I18n::tr("settings.tab_trusted"));
         tabButtons_[2]->setText(I18n::tr("settings.tab_rules"));
-        tabButtons_[3]->setText(I18n::tr("settings.tab_domains"));
-        tabButtons_[4]->setText(I18n::tr("settings.tab_history"));
-        tabButtons_[5]->setText(I18n::tr("settings.tab_diag"));
+        tabButtons_[3]->setText(I18n::tr("settings.tab_history"));
+        tabButtons_[4]->setText(I18n::tr("settings.tab_diag"));
     }
 
     languageLabel_->setText(I18n::tr("settings.lang_label"));
@@ -541,10 +600,6 @@ void SettingsWindow::retranslateUi() {
     ttlUnitLabel_->setText(I18n::tr("unit.seconds"));
     maxTextLabel_->setText(I18n::tr("settings.max_text"));
     maxTextUnitLabel_->setText(I18n::tr("unit.mb"));
-    safeMaxLabel_->setText(I18n::tr("settings.safe_max"));
-    safeMaxUnitLabel_->setText(I18n::tr("unit.points"));
-    warnMaxLabel_->setText(I18n::tr("settings.warn_max"));
-    warnMaxUnitLabel_->setText(I18n::tr("unit.points"));
 
     trustedWarnLabel_->setText(I18n::tr("settings.trusted_warn"));
     trustedAppsTable_->setHorizontalHeaderLabels({
@@ -556,18 +611,21 @@ void SettingsWindow::retranslateUi() {
     addTrustedBtn_->setText(I18n::tr("settings.trusted_add"));
     removeTrustedBtn_->setText(I18n::tr("settings.trusted_remove"));
 
-    rulesTable_->setHorizontalHeaderLabels({
-        I18n::tr("settings.col_enabled"),
-        I18n::tr("settings.col_ruleid"),
-        I18n::tr("settings.col_severity"),
-        I18n::tr("settings.col_desc")
-    });
+    critSectionBadge_->setText(I18n::tr("severity.critical"));
+    critSectionDesc_->setText(I18n::tr("settings.crit_section_desc"));
+    critPatternsLabel_->setText(I18n::tr("settings.crit_patterns_label"));
+    criticalPatternsEdit_->setPlaceholderText(I18n::tr("settings.crit_patterns_placeholder"));
 
-    dnsSuffixesLabel_->setText(I18n::tr("settings.dns_suffixes"));
-    internalDomainsLabel_->setText(I18n::tr("settings.int_domains"));
-    confidentialMarkersLabel_->setText(I18n::tr("settings.conf_markers"));
-    criticalKeywordsLabel_->setText(I18n::tr("settings.crit_keywords"));
-    repoPathsLabel_->setText(I18n::tr("settings.repo_paths"));
+    warnSectionBadge_->setText(I18n::tr("severity.warning"));
+    warnSectionDesc_->setText(I18n::tr("settings.warn_section_desc"));
+    warnPatternsLabel_->setText(I18n::tr("settings.warn_patterns_label"));
+    warningPatternsEdit_->setPlaceholderText(I18n::tr("settings.warn_patterns_placeholder"));
+
+    for (const auto& [ruleId, cb] : ruleCheckboxes_) {
+        if (!cb) continue;
+        cb->setText(I18n::trKey("rule.name." + ruleId, ruleId));
+        cb->setToolTip(I18n::trKey("rule.desc." + ruleId, ruleId));
+    }
 
     historyEnabledCheck_->setText(I18n::tr("settings.hist_enable"));
     retentionLabel_->setText(I18n::tr("settings.hist_retention"));
@@ -582,17 +640,11 @@ void SettingsWindow::retranslateUi() {
     diagSandboxLabel_->setText(I18n::tr("settings.diag_sandbox"));
     testInputEdit_->setPlaceholderText(I18n::tr("settings.diag_placeholder"));
     runTestBtn_->setText(I18n::tr("settings.diag_run"));
-
-    if (auto* saveBtn = buttonBox_->button(QDialogButtonBox::Save)) {
-        saveBtn->setObjectName("PrimaryButton");
-        saveBtn->setText(I18n::tr("settings.save_btn"));
-    }
-    if (auto* cancelBtn = buttonBox_->button(QDialogButtonBox::Cancel)) {
-        cancelBtn->setText(I18n::tr("settings.cancel_btn"));
-    }
 }
 
 void SettingsWindow::reloadFromCoordinator() {
+    loading_ = true;
+    autoSaveTimer_.stop();
     const policy::AppSettings s = coordinator_.settings();
 
     const int langIdx = languageCombo_->findData(QString::fromStdString(s.language));
@@ -608,58 +660,18 @@ void SettingsWindow::reloadFromCoordinator() {
     criticalActionCombo_->setCurrentIndex(s.criticalAction == policy::PolicyAction::Confirm ? 0 : 1);
     approvalTtlSpin_->setValue(std::clamp(s.approvalTtlMs / 1000, 1, 120));
     maxTextKbSpin_->setValue(std::clamp(static_cast<int>(s.maxTextBytes / (1024 * 1024)), 1, 16));
-    safeMaxScoreSpin_->setValue(s.safeMaxScore);
-    warningMaxScoreSpin_->setValue(s.warningMaxScore);
 
-    dnsSuffixesEdit_->setPlainText(vectorToLines(s.ruleConfig.internalDnsSuffixes));
-    internalDomainsEdit_->setPlainText(vectorToLines(s.ruleConfig.internalDomains));
-    confidentialMarkersEdit_->setPlainText(vectorToLines(s.ruleConfig.confidentialMarkers));
-    criticalKeywordsEdit_->setPlainText(vectorToLines(s.ruleConfig.criticalKeywords));
-    repoPathsEdit_->setPlainText(vectorToLines(s.ruleConfig.codeRepositoryPaths));
+    criticalPatternsEdit_->setPlainText(vectorToLines(s.ruleConfig.criticalPatterns));
+    warningPatternsEdit_->setPlainText(vectorToLines(s.ruleConfig.warningPatterns));
 
     historyEnabledCheck_->setChecked(s.historyEnabled);
     const int idx = retentionCombo_->findData(s.retentionDays);
     retentionCombo_->setCurrentIndex(idx >= 0 ? idx : 1);
 
-    const auto& catalog = analysis::RuleEngine::defaultCatalog();
-    rulesTable_->setRowCount(static_cast<int>(catalog.size()));
-    for (int i = 0; i < static_cast<int>(catalog.size()); ++i) {
-        const auto& rule = catalog[static_cast<std::size_t>(i)];
-
-        auto* checkWrap = new QWidget(rulesTable_);
-        checkWrap->setStyleSheet("background: transparent;");
-        auto* checkLay = new QHBoxLayout(checkWrap);
-        checkLay->setContentsMargins(0, 0, 0, 0);
-        checkLay->setAlignment(Qt::AlignCenter);
-        auto* enCheck = new QCheckBox(checkWrap);
-        enCheck->setChecked(s.ruleConfig.isRuleEnabled(rule.ruleId, rule.enabledByDefault));
-        checkLay->addWidget(enCheck);
-        rulesTable_->setCellWidget(i, 0, checkWrap);
-
-        rulesTable_->setItem(i, 1, new QTableWidgetItem(QString::fromStdString(rule.ruleId)));
-
-        auto* comboWrap = new QWidget(rulesTable_);
-        comboWrap->setStyleSheet("background: transparent;");
-        auto* comboLay = new QHBoxLayout(comboWrap);
-        comboLay->setContentsMargins(8, 0, 8, 0);
-        comboLay->setAlignment(Qt::AlignVCenter);
-        auto* sevCombo = new QComboBox(comboWrap);
-        sevCombo->addItems({I18n::tr("severity.warning"), I18n::tr("severity.critical")});
-        sevCombo->setFixedHeight(32);
-        sevCombo->setFixedWidth(148);
-        sevCombo->setFocusPolicy(Qt::StrongFocus);
-        sevCombo->installEventFilter(new NoWheelFilter(sevCombo));
-        const auto effSev = s.ruleConfig.effectiveSeverity(rule.ruleId, rule.defaultSeverity);
-        sevCombo->setCurrentIndex(effSev == FindingSeverity::Critical ? 1 : 0);
-        comboLay->addWidget(sevCombo);
-        rulesTable_->setCellWidget(i, 2, comboWrap);
-
-        const std::string descKey = "rule.desc." + rule.ruleId;
-        const QString translatedDesc = I18n::tr(descKey.c_str());
-        rulesTable_->setItem(i, 3, new QTableWidgetItem(
-            translatedDesc == QString::fromStdString(descKey)
-                ? QString::fromStdString(rule.description)
-                : translatedDesc));
+    for (const auto& [ruleId, cb] : ruleCheckboxes_) {
+        if (cb) {
+            cb->setChecked(s.ruleConfig.isRuleEnabled(ruleId, true));
+        }
     }
 
     refreshTrustedAppsTable();
@@ -677,6 +689,7 @@ void SettingsWindow::reloadFromCoordinator() {
             .arg(locStatus.toHtmlEscaped(),
                  coordinator_.isHookAvailable() ? I18n::tr("diag.hook_active") : I18n::tr("diag.hook_unavailable"),
                  QString::fromStdWString(storage::Database::defaultDatabasePath().wstring()).toHtmlEscaped()));
+    loading_ = false;
 }
 
 void SettingsWindow::refreshTrustedAppsTable() {
@@ -762,8 +775,6 @@ void SettingsWindow::onRunLocalTestClicked() {
 
     QString out;
     out += QString("%1 : %2\n").arg(I18n::tr("diag.out_risk"), riskStr);
-    out += QString("%1 : %2 / 100\n").arg(I18n::tr("diag.out_score")).arg(snap.riskScore);
-    out += QString("HMAC-SHA256 : %1\n").arg(QString::fromStdString(snap.contentHash));
     out += QString("%1 : %2\n").arg(I18n::tr("diag.out_findings")).arg(snap.findings.size());
     for (const auto& f : snap.findings) {
         const QString sevStr = (f.severity == FindingSeverity::Critical)
@@ -791,9 +802,22 @@ void SettingsWindow::applyWindowsAutoStart(bool enabled) {
     }
 }
 
-void SettingsWindow::onSaveClicked() {
+void SettingsWindow::scheduleAutoSave() {
+    if (loading_) {
+        return;
+    }
+    autoSaveTimer_.start();
+}
+
+void SettingsWindow::persistSettings() {
+    if (loading_) {
+        return;
+    }
+    autoSaveTimer_.stop();
+
     policy::AppSettings s = coordinator_.settings();
 
+    const auto prevLang = s.language;
     const auto prevMode = s.protectionMode;
     s.language = languageCombo_->currentData().toString().toStdString();
     s.protectionMode = static_cast<policy::ProtectionMode>(protectionModeCombo_->currentData().toInt());
@@ -806,28 +830,17 @@ void SettingsWindow::onSaveClicked() {
     s.criticalAction = (criticalActionCombo_->currentIndex() == 0) ? policy::PolicyAction::Confirm : policy::PolicyAction::Allow;
     s.approvalTtlMs = approvalTtlSpin_->value() * 1000;
     s.maxTextBytes = static_cast<std::size_t>(maxTextKbSpin_->value()) * 1024 * 1024;
-    s.safeMaxScore = safeMaxScoreSpin_->value();
-    s.warningMaxScore = warningMaxScoreSpin_->value();
 
-    s.ruleConfig.internalDnsSuffixes = linesToVector(dnsSuffixesEdit_->toPlainText());
-    s.ruleConfig.internalDomains = linesToVector(internalDomainsEdit_->toPlainText());
-    s.ruleConfig.confidentialMarkers = linesToVector(confidentialMarkersEdit_->toPlainText());
-    s.ruleConfig.criticalKeywords = linesToVector(criticalKeywordsEdit_->toPlainText());
-    s.ruleConfig.codeRepositoryPaths = linesToVector(repoPathsEdit_->toPlainText());
+    s.ruleConfig.criticalPatterns = linesToVector(criticalPatternsEdit_->toPlainText());
+    s.ruleConfig.warningPatterns = linesToVector(warningPatternsEdit_->toPlainText());
 
-    for (int i = 0; i < rulesTable_->rowCount(); ++i) {
-        auto* idItem = rulesTable_->item(i, 1);
-        auto* checkWrap = rulesTable_->cellWidget(i, 0);
-        auto* comboWrap = rulesTable_->cellWidget(i, 2);
-        auto* enCheck = checkWrap ? checkWrap->findChild<QCheckBox*>() : nullptr;
-        auto* sevCombo = comboWrap ? comboWrap->findChild<QComboBox*>() : nullptr;
-        if (idItem && enCheck && sevCombo) {
-            const std::string id = idItem->text().toStdString();
-            s.ruleConfig.ruleEnabled[id] = enCheck->isChecked();
-            s.ruleConfig.severityOverrides[id] =
-                (sevCombo->currentIndex() == 1) ? FindingSeverity::Critical : FindingSeverity::Warning;
+    for (const auto& [ruleId, cb] : ruleCheckboxes_) {
+        if (cb) {
+            s.ruleConfig.ruleEnabled[ruleId] = cb->isChecked();
         }
     }
+    s.ruleConfig.ruleEnabled["CUSTOM_CRITICAL_PATTERN"] = true;
+    s.ruleConfig.ruleEnabled["CUSTOM_WARNING_PATTERN"] = true;
 
     s.historyEnabled = historyEnabledCheck_->isChecked();
     s.retentionDays = retentionCombo_->currentData().toInt();
@@ -835,9 +848,12 @@ void SettingsWindow::onSaveClicked() {
 
     if (coordinator_.updateSettings(s)) {
         applyWindowsAutoStart(s.startWithWindows);
-        I18n::setLanguageCode(s.language);
-        retranslateUi();
-        emit languageChanged();
+        if (prevLang != s.language) {
+            I18n::setLanguageCode(s.language);
+            retranslateUi();
+            reloadFromCoordinator();
+            emit languageChanged();
+        }
         if (prevMode != policy::ProtectionMode::CopyGuard &&
             s.protectionMode == policy::ProtectionMode::CopyGuard) {
             const int maxMb = std::max(1, static_cast<int>(s.maxTextBytes / (1024 * 1024)));
@@ -846,9 +862,6 @@ void SettingsWindow::onSaveClicked() {
                 I18n::tr("mode.copy_notice_title"),
                 I18n::tr("mode.copy_notice_body").arg(maxMb));
         }
-        emit closeRequested();
-    } else {
-        QMessageBox::critical(this, I18n::tr("status.error"), I18n::tr("settings.save_failed"));
     }
 }
 

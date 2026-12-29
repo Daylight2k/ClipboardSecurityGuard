@@ -109,48 +109,62 @@ void testSecretDetectors() {
     }
 }
 
-void testInternalNetworkAndMarkers() {
+void testUnifiedCustomPatternsAndPersonalData() {
     using namespace csg;
     using namespace csg::analysis;
 
     RuleEngineConfig cfg;
-    cfg.codeRepositoryPaths = {"C:\\InternalRepos\\CorePayments"};
+    cfg.criticalPatterns = {"10.1*", "192.168.50.*", "10.0.0.0/8", "203.0.113.9", "PROJECT-*-SECRET"};
+    cfg.warningPatterns = {"*.internal", "INTERNAL ONLY", "C:\\InternalRepos\\*"};
     RuleEngine engine(cfg);
     RiskEngine risk;
 
-    // RFC1918 IP alone -> Warning (not Critical)
+    // 1. Critical unified patterns: IP prefix/wildcard, CIDR, exact IP, and wildcard keyword
     {
-        auto f = engine.analyze("Connect to host 10.24.8.15 on port 8080");
-        CSG_EXPECT(hasRule(f, "INTERNAL_IP"));
-        auto r = risk.evaluate(f);
-        CSG_EXPECT(r.level == RiskLevel::Warning);
-        CSG_EXPECT(r.score >= 30 && r.score <= 69);
+        auto f1 = engine.analyze("Connect to host 10.15.8.15 on port 8080");
+        CSG_EXPECT(hasRule(f1, "CUSTOM_CRITICAL_PATTERN"));
+        CSG_EXPECT(risk.evaluate(f1).level == RiskLevel::Critical);
+
+        auto f2 = engine.analyze("Server IP: 192.168.50.7");
+        CSG_EXPECT(hasRule(f2, "CUSTOM_CRITICAL_PATTERN"));
+
+        auto f3 = engine.analyze("Gateway: 203.0.113.9");
+        CSG_EXPECT(hasRule(f3, "CUSTOM_CRITICAL_PATTERN"));
+
+        auto f4 = engine.analyze("Do not leak PROJECT-OMEGA-SECRET outside");
+        CSG_EXPECT(hasRule(f4, "CUSTOM_CRITICAL_PATTERN"));
+        CSG_EXPECT(risk.evaluate(f4).level == RiskLevel::Critical);
+
+        // Non-matching IPs must stay Safe
+        auto fOut = engine.analyze("Other IPs: 192.168.51.7, 198.51.100.22");
+        CSG_EXPECT(!hasRule(fOut, "CUSTOM_CRITICAL_PATTERN"));
+        CSG_EXPECT(risk.evaluate(fOut).level == RiskLevel::Safe);
     }
 
-    // Internal hostname & URL
+    // 2. Warning unified patterns: wildcard domain, plain keyword, and folder path wildcard
     {
-        auto f = engine.analyze("Open https://wiki.internal/architecture and ping build01.corp");
-        CSG_EXPECT(hasRule(f, "INTERNAL_URL"));
-        CSG_EXPECT(hasRule(f, "INTERNAL_HOSTNAME"));
-        auto r = risk.evaluate(f);
-        CSG_EXPECT(r.level == RiskLevel::Warning);
+        auto fDom = engine.analyze("Open https://wiki.internal/architecture");
+        CSG_EXPECT(hasRule(fDom, "CUSTOM_WARNING_PATTERN"));
+        CSG_EXPECT(risk.evaluate(fDom).level == RiskLevel::Warning);
+
+        auto fMarker = engine.analyze("INTERNAL ONLY: quarterly notes");
+        CSG_EXPECT(hasRule(fMarker, "CUSTOM_WARNING_PATTERN"));
+        CSG_EXPECT(risk.evaluate(fMarker).level == RiskLevel::Warning);
+
+        auto fPath = engine.analyze("See C:\\InternalRepos\\CorePayments\\ledger.cpp");
+        CSG_EXPECT(hasRule(fPath, "CUSTOM_WARNING_PATTERN"));
+        CSG_EXPECT(risk.evaluate(fPath).level == RiskLevel::Warning);
     }
 
-    // Confidential marker (Warning) & custom critical keyword (Critical) & repo path
+    // 3. Default config has no built-in DNS/URL/confidential text false positives
     {
-        cfg.criticalKeywords = {"PROJECT-OMEGA-SECRET"};
-        RuleEngine engineWithCrit(cfg);
-        auto f = engineWithCrit.analyze("INTERNAL ONLY: see C:\\InternalRepos\\CorePayments\\ledger.cpp");
-        CSG_EXPECT(hasRule(f, "SOURCE_CONFIDENTIAL_MARKER"));
-        CSG_EXPECT(hasRule(f, "CODE_REPOSITORY_PATH"));
-        CSG_EXPECT(risk.evaluate(f).level == RiskLevel::Warning);
-
-        auto fCrit = engineWithCrit.analyze("Do not leak PROJECT-OMEGA-SECRET outside");
-        CSG_EXPECT(hasRule(fCrit, "CUSTOM_CRITICAL_KEYWORD"));
-        CSG_EXPECT(risk.evaluate(fCrit).level == RiskLevel::Critical);
+        RuleEngine defaultEngine;
+        auto f = defaultEngine.analyze("INTERNAL ONLY https://wiki.internal build01.corp 192.168.1.50");
+        CSG_EXPECT(f.empty());
+        CSG_EXPECT(risk.evaluate(f).level == RiskLevel::Safe);
     }
 
-    // Email & Phone
+    // 4. Built-in Email & Phone detectors (Warning)
     {
         auto f = engine.analyze("Contact jane.doe@acme-corp.org or +1 (415) 890-1234");
         CSG_EXPECT(hasRule(f, "PERSONAL_DATA_EMAIL"));
@@ -192,10 +206,11 @@ void testFalsePositivesCorpus() {
     // 3. Disabling a rule works cleanly
     {
         RuleEngineConfig cfg;
-        cfg.ruleEnabled["INTERNAL_IP"] = false;
+        cfg.criticalPatterns = {"10.1*"};
+        cfg.ruleEnabled["CUSTOM_CRITICAL_PATTERN"] = false;
         RuleEngine customEngine(cfg);
-        auto f = customEngine.analyze("Server at 192.168.1.50");
-        CSG_EXPECT(!hasRule(f, "INTERNAL_IP"));
+        auto f = customEngine.analyze("Server at 10.112.10.122");
+        CSG_EXPECT(!hasRule(f, "CUSTOM_CRITICAL_PATTERN"));
         CSG_EXPECT(risk.evaluate(f).level == RiskLevel::Safe);
     }
 }
@@ -228,7 +243,7 @@ void testOneMiBPerformanceTarget() {
 int main() {
     testRedactor();
     testSecretDetectors();
-    testInternalNetworkAndMarkers();
+    testUnifiedCustomPatternsAndPersonalData();
     testFalsePositivesCorpus();
     testOneMiBPerformanceTarget();
 

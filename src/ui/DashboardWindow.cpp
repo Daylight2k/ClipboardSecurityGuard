@@ -78,13 +78,18 @@ QFrame* makeMetricCard(QLabel*& titleOut, QLabel*& valueOut, QWidget* parent) {
 DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWidget* parent)
     : QMainWindow(parent), coordinator_(coordinator) {
     setWindowIcon(I18n::createAppIcon());
-    resize(980, 640);
+    resize(980, 700);
 
-    mainStack_ = new QStackedWidget(this);
+    auto* shell = new QWidget(this);
+    auto* shellLay = new QVBoxLayout(shell);
+    shellLay->setContentsMargins(0, 0, 0, 0);
+    shellLay->setSpacing(0);
+
+    mainStack_ = new QStackedWidget(shell);
 
     auto* dashboardPage = new QWidget(mainStack_);
     auto* root = new QVBoxLayout(dashboardPage);
-    root->setContentsMargins(20, 18, 20, 18);
+    root->setContentsMargins(20, 18, 20, 14);
     root->setSpacing(14);
 
     // Top status card: [Settings gear icon] [3-state sliding pill switch] [Status description]
@@ -133,7 +138,20 @@ DashboardWindow::DashboardWindow(enforcement::PasteCoordinator& coordinator, QWi
     mainStack_->addWidget(dashboardPage);
     mainStack_->addWidget(settingsPage_);
     mainStack_->setCurrentIndex(0);
-    setCentralWidget(mainStack_);
+
+    shellLay->addWidget(mainStack_, 1);
+
+    // Bottom animated GIF marquee banner (auto-hidden if no GIFs found)
+    auto* bannerWrap = new QWidget(shell);
+    bannerWrap->setStyleSheet("background: transparent;");
+    auto* bannerLay = new QVBoxLayout(bannerWrap);
+    bannerLay->setContentsMargins(20, 0, 20, 14);
+    gifBanner_ = new GifBannerWidget(bannerWrap);
+    bannerLay->addWidget(gifBanner_);
+    bannerWrap->setVisible(gifBanner_->hasBanners());
+    shellLay->addWidget(bannerWrap);
+
+    setCentralWidget(shell);
 
     connect(settingsIconBtn_, &QPushButton::clicked, this, [this]() { showSettingsPage(0); });
     connect(settingsPage_, &SettingsWindow::closeRequested, this, &DashboardWindow::showDashboardPage);
@@ -217,15 +235,15 @@ void DashboardWindow::updateSnapshot(const ClipboardSnapshot& snapshot) {
     QString color = "#111827";
     switch (snapshot.riskLevel) {
         case RiskLevel::Safe:
-            riskText = I18n::tr("risk.safe").arg(snapshot.riskScore);
+            riskText = I18n::tr("risk.safe");
             color = "#1f9d55";
             break;
         case RiskLevel::Warning:
-            riskText = I18n::tr("risk.warning").arg(snapshot.riskScore);
+            riskText = I18n::tr("risk.warning");
             color = "#d97706";
             break;
         case RiskLevel::Critical:
-            riskText = I18n::tr("risk.critical").arg(snapshot.riskScore);
+            riskText = I18n::tr("risk.critical");
             color = "#c62828";
             break;
         case RiskLevel::Unsupported:

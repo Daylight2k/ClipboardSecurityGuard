@@ -5,7 +5,7 @@ if(POLICY CMP0141)
 endif()
 
 project(ClipboardSecurityGuard
-    VERSION 0.3.0
+    VERSION 0.4.0
     DESCRIPTION "Local-only Windows clipboard security utility"
     LANGUAGES CXX
 )
@@ -141,6 +141,8 @@ add_executable(ClipboardSecurityGuard WIN32
     src/ui/SettingsWindow.cpp
     src/ui/DashboardWindow.h
     src/ui/DashboardWindow.cpp
+    src/ui/GifBannerWidget.h
+    src/ui/GifBannerWidget.cpp
     src/ui/ModeSegmentedSwitch.h
     src/ui/ModeSegmentedSwitch.cpp
     packaging/app.manifest
@@ -151,6 +153,24 @@ target_link_libraries(ClipboardSecurityGuard PRIVATE
     csg_storage
     Qt6::Widgets
 )
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/banners")
+    add_custom_command(TARGET ClipboardSecurityGuard POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/banners"
+            "$<TARGET_FILE_DIR:ClipboardSecurityGuard>/banners"
+        COMMENT "Copying banner GIFs to executable output directory"
+    )
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/resources/alerts")
+    add_custom_command(TARGET ClipboardSecurityGuard POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/alerts"
+            "$<TARGET_FILE_DIR:ClipboardSecurityGuard>/alerts"
+        COMMENT "Copying alert GIFs to executable output directory"
+    )
+endif()
 
 if(CSG_BUILD_PHASE0_SPIKE)
     add_executable(csg_phase0_spike

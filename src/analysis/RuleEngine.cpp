@@ -84,10 +84,10 @@ double shannonEntropy(std::string_view s) {
     return entropy;
 }
 
-bool isRfc1918Ipv4(std::string_view ip) {
-    int octets[4] = {0, 0, 0, 0};
+bool parseIpv4(std::string_view ip, std::uint32_t& outAddr) noexcept {
+    std::uint32_t octets[4] = {0, 0, 0, 0};
     int part = 0;
-    int val = 0;
+    std::uint32_t val = 0;
     int digits = 0;
     for (std::size_t i = 0; i <= ip.size(); ++i) {
         if (i == ip.size() || ip[i] == '.') {
@@ -98,7 +98,7 @@ bool isRfc1918Ipv4(std::string_view ip) {
             val = 0;
             digits = 0;
         } else if (isAsciiDigit(ip[i])) {
-            val = val * 10 + (ip[i] - '0');
+            val = val * 10 + static_cast<std::uint32_t>(ip[i] - '0');
             ++digits;
         } else {
             return false;
@@ -107,13 +107,214 @@ bool isRfc1918Ipv4(std::string_view ip) {
     if (part != 4) {
         return false;
     }
-    if (octets[0] == 10) {
-        return true;
+    outAddr = (octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3];
+    return true;
+}
+
+bool matchesIpRangePattern(std::string_view ip, std::uint32_t ipU32, std::string_view rawPattern) {
+    // Trim whitespace
+    while (!rawPattern.empty() && std::isspace(static_cast<unsigned char>(rawPattern.front()))) {
+        rawPattern.remove_prefix(1);
     }
-    if (octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31) {
-        return true;
+    while (!rawPattern.empty() && std::isspace(static_cast<unsigned char>(rawPattern.back()))) {
+        rawPattern.remove_suffix(1);
     }
-    if (octets[0] == 192 && octets[1] == 168) {
+    if (rawPattern.empty()) {
+        return false;
+    }
+
+    // 1. CIDR notation: a.b.c.d/prefixLen (0..32)
+    const std::size_t slashPos = rawPattern.find('/');
+    if (slashPos != std::string_view::npos) {
+        const std::string_view baseStr = rawPattern.substr(0, slashPos);
+        const std::string_view bitsStr = rawPattern.substr(slashPos + 1);
+        std::uint32_t baseU32 = 0;
+        if (!parseIpv4(baseStr, baseU32) || bitsStr.empty() || bitsStr.size() > 2) {
+            return false;
+        }
+        int prefixLen = 0;
+        for (char c : bitsStr) {
+            if (!isAsciiDigit(c)) return false;
+            prefixLen = prefixLen * 10 + (c - '0');
+        }
+        if (prefixLen < 0 || prefixLen > 32) {
+            return false;
+        }
+        const std::uint32_t mask = (prefixLen == 0) ? 0u : (~0u << (32 - prefixLen));
+        return (ipU32 & mask) == (baseU32 & mask);
+    }
+
+    // 2. Wildcard / prefix notation (e.g. "10.1", "10.1x", "10.1xx", "192.168.1.*", "172.16.")
+    std::string_view cleaned = rawPattern;
+    bool hadWildcard = false;
+    while (!cleaned.empty() && (cleaned.back() == '*' || cleaned.back() == 'x' || cleaned.back() == 'X')) {
+        cleaned.remove_suffix(1);
+        hadWildcard = true;
+    }
+    if (cleaned.empty()) {
+        return false;
+    }
+
+    // Exact IPv4 (3 dots, no wildcard, does not end with '.')
+    const auto dotCount = std::count(cleaned.begin(), cleaned.end(), '.');
+    if (!hadWildcard && dotCount == 3 && cleaned.back() != '.') {
+        return ip == cleaned;
+    }
+
+    // Prefix match
+    return ip.starts_with(cleaned);
+}
+
+struct ExtractedIp {
+    std::string_view text;
+    std::uint32_t value = 0;
+};
+
+std::string_view trimAscii(std::string_view sv) noexcept {
+    while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.front()))) {
+        sv.remove_prefix(1);
+    }
+    while (!sv.empty() && std::isspace(static_cast<unsigned char>(sv.back()))) {
+        sv.remove_suffix(1);
+    }
+    return sv;
+}
+
+bool isIpLikePattern(std::string_view rawPattern) noexcept {
+    const std::string_view pat = trimAscii(rawPattern);
+    if (pat.empty() || !isAsciiDigit(pat.front())) {
+        return false;
+    }
+    const std::size_t slashPos = pat.find('/');
+    if (slashPos != std::string_view::npos) {
+        std::uint32_t baseU32 = 0;
+        const std::string_view bits = pat.substr(slashPos + 1);
+        return parseIpv4(pat.substr(0, slashPos), baseU32) && !bits.empty() && bits.size() <= 2;
+    }
+    bool hasDot = false;
+    for (char c : pat) {
+        if (c == '.') {
+            hasDot = true;
+        } else if (!isAsciiDigit(c) && c != '*' && c != 'x' && c != 'X') {
+            return false;
+        }
+    }
+    return hasDot;
+}
+
+std::vector<ExtractedIp> extractIpv4Addresses(std::string_view text, const CancelToken* cancel) {
+    std::vector<ExtractedIp> out;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if ((i & 0xFFFF) == 0 && cancel != nullptr && cancel->isCancelled()) {
+            return out;
+        }
+        if (!isAsciiDigit(text[i])) continue;
+        if (i > 0 && (std::isalnum(static_cast<unsigned char>(text[i - 1])) || text[i - 1] == '.')) {
+            continue;
+        }
+        std::size_t end = i;
+        int dots = 0;
+        while (end < text.size() && end - i < 16 && (isAsciiDigit(text[end]) || text[end] == '.')) {
+            if (text[end] == '.') ++dots;
+            ++end;
+        }
+        if (dots == 3) {
+            const bool rightOk = (end == text.size()) ||
+                                 (!std::isalnum(static_cast<unsigned char>(text[end])) && text[end] != '.');
+            const std::string_view candidate = text.substr(i, end - i);
+            std::uint32_t ipU32 = 0;
+            if (rightOk && parseIpv4(candidate, ipU32)) {
+                out.push_back(ExtractedIp{candidate, ipU32});
+            }
+        }
+        i = end;
+    }
+    return out;
+}
+
+bool matchWildcardOnSameLine(std::string_view lowerText, std::string_view lowerPattern) {
+    std::vector<std::string_view> parts;
+    std::size_t pos = 0;
+    while (pos <= lowerPattern.size()) {
+        const std::size_t star = lowerPattern.find('*', pos);
+        const std::string_view part = (star == std::string_view::npos)
+            ? lowerPattern.substr(pos)
+            : lowerPattern.substr(pos, star - pos);
+        if (!part.empty()) {
+            parts.push_back(part);
+        }
+        if (star == std::string_view::npos) break;
+        pos = star + 1;
+    }
+    if (parts.empty()) {
+        return false;
+    }
+
+    std::size_t search = 0;
+    while (search < lowerText.size()) {
+        const std::size_t firstPos = lowerText.find(parts[0], search);
+        if (firstPos == std::string_view::npos) {
+            return false;
+        }
+        if (parts.size() == 1) {
+            return true;
+        }
+        std::size_t lineEnd = lowerText.find_first_of("\r\n", firstPos);
+        if (lineEnd == std::string_view::npos) {
+            lineEnd = lowerText.size();
+        }
+        const std::size_t maxEnd = std::min(lineEnd, firstPos + 256);
+        std::size_t cur = firstPos + parts[0].size();
+        bool allMatched = true;
+        for (std::size_t i = 1; i < parts.size(); ++i) {
+            const std::size_t nextPos = lowerText.find(parts[i], cur);
+            if (nextPos == std::string_view::npos || nextPos + parts[i].size() > maxEnd) {
+                allMatched = false;
+                break;
+            }
+            cur = nextPos + parts[i].size();
+        }
+        if (allMatched) {
+            return true;
+        }
+        search = firstPos + 1;
+    }
+    return false;
+}
+
+bool matchUnifiedPattern(
+    std::string_view lowerText,
+    const std::vector<ExtractedIp>& extractedIps,
+    std::string_view rawPattern,
+    std::string& matchedOut,
+    bool& isIpMatch) {
+    const std::string_view pat = trimAscii(rawPattern);
+    if (pat.empty()) {
+        return false;
+    }
+    isIpMatch = false;
+    if (isIpLikePattern(pat)) {
+        for (const auto& ip : extractedIps) {
+            if (matchesIpRangePattern(ip.text, ip.value, pat)) {
+                matchedOut = std::string(ip.text);
+                isIpMatch = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    const std::string lowPat = toLowerAscii(pat);
+    if (lowPat.find('*') != std::string::npos) {
+        if (matchWildcardOnSameLine(lowerText, lowPat)) {
+            matchedOut = std::string(pat);
+            return true;
+        }
+        return false;
+    }
+
+    if (lowerText.find(lowPat) != std::string::npos) {
+        matchedOut = std::string(pat);
         return true;
     }
     return false;
@@ -144,15 +345,11 @@ const std::vector<RuleDescriptor>& RuleEngine::defaultCatalog() {
         {"SECRET_BEARER_TOKEN", "Bearer Token", "Detects Authorization Bearer tokens", FindingSeverity::Critical, 90, true},
         {"SECRET_GENERIC_API_KEY", "Generic API Key", "Detects common API key prefixes and high-entropy key assignments", FindingSeverity::Critical, 84, true},
         {"SECRET_PASSWORD_ASSIGNMENT", "Password Assignment", "Detects context-aware password or secret assignments", FindingSeverity::Critical, 82, true},
+        {"CUSTOM_CRITICAL_PATTERN", "Custom Critical Pattern / IP", "Detects user-configured critical keywords, wildcards, and internal IP ranges", FindingSeverity::Critical, 90, true},
         {"SECRET_JWT", "JSON Web Token (JWT)", "Detects three-part JWT-like tokens", FindingSeverity::Warning, 68, true},
-        {"SOURCE_CONFIDENTIAL_MARKER", "Confidential Marker", "Detects configured confidentiality labels", FindingSeverity::Warning, 55, true},
-        {"CUSTOM_CRITICAL_KEYWORD", "Custom Critical Keyword", "Detects user-defined high-risk critical keywords", FindingSeverity::Critical, 90, true},
-        {"INTERNAL_URL", "Internal URL", "Detects configured internal intranet URLs", FindingSeverity::Warning, 48, true},
-        {"INTERNAL_HOSTNAME", "Internal Hostname", "Detects configured internal DNS suffixes", FindingSeverity::Warning, 42, true},
-        {"INTERNAL_IP", "Private/Internal IP", "Detects RFC1918 private IPv4 and private IPv6 addresses", FindingSeverity::Warning, 35, true},
-        {"CODE_REPOSITORY_PATH", "Internal Repository Path", "Detects configured internal source tree paths", FindingSeverity::Warning, 40, true},
         {"PERSONAL_DATA_EMAIL", "Email Address", "Detects email addresses", FindingSeverity::Warning, 32, true},
-        {"PERSONAL_DATA_PHONE", "Phone Number", "Detects phone-like number patterns", FindingSeverity::Warning, 32, true}
+        {"PERSONAL_DATA_PHONE", "Phone Number", "Detects phone-like number patterns", FindingSeverity::Warning, 32, true},
+        {"CUSTOM_WARNING_PATTERN", "Custom Warning Pattern / IP", "Detects user-configured warning keywords, domains, paths, wildcards, and IP ranges", FindingSeverity::Warning, 55, true}
     };
     return kCatalog;
 }
@@ -529,170 +726,67 @@ std::vector<Finding> RuleEngine::analyze(std::string_view text, const CancelToke
     }
     if (isCancelled(cancel)) return findings;
 
-    // 9. SOURCE_CONFIDENTIAL_MARKER (Warning keywords)
-    if (config_.isRuleEnabled("SOURCE_CONFIDENTIAL_MARKER") && !config_.confidentialMarkers.empty()) {
-        const std::string upper = toUpperAscii(text);
-        for (const auto& marker : config_.confidentialMarkers) {
-            if (marker.empty()) continue;
-            const std::string upMarker = toUpperAscii(marker);
-            if (upper.find(upMarker) != std::string::npos) {
-                const auto effSev = config_.effectiveSeverity("SOURCE_CONFIDENTIAL_MARKER", FindingSeverity::Warning);
-                const int score = (effSev == FindingSeverity::Critical) ? 85 : 55;
-                addFinding(
-                    "SOURCE_CONFIDENTIAL_MARKER",
-                    "confidential_marker",
-                    "Configured warning keyword/marker detected",
-                    marker,
-                    FindingSeverity::Warning,
-                    FindingConfidence::Medium,
-                    score);
-                break;
+    // 9. Unified custom patterns (Critical & Warning: supports keywords, wildcards '*', and IP/CIDR ranges)
+    const bool runCustomCrit = config_.isRuleEnabled("CUSTOM_CRITICAL_PATTERN") && !config_.criticalPatterns.empty();
+    const bool runCustomWarn = config_.isRuleEnabled("CUSTOM_WARNING_PATTERN") && !config_.warningPatterns.empty();
+    if (runCustomCrit || runCustomWarn) {
+        const std::string lowerText = toLowerAscii(text);
+        bool needsIpScan = false;
+        if (runCustomCrit) {
+            for (const auto& p : config_.criticalPatterns) {
+                if (isIpLikePattern(p)) { needsIpScan = true; break; }
             }
         }
-    }
-    if (isCancelled(cancel)) return findings;
-
-    // 9b. CUSTOM_CRITICAL_KEYWORD (Critical keywords)
-    if (config_.isRuleEnabled("CUSTOM_CRITICAL_KEYWORD") && !config_.criticalKeywords.empty()) {
-        const std::string upper = toUpperAscii(text);
-        for (const auto& kw : config_.criticalKeywords) {
-            if (kw.empty()) continue;
-            const std::string upKw = toUpperAscii(kw);
-            if (upper.find(upKw) != std::string::npos) {
-                const auto effSev = config_.effectiveSeverity("CUSTOM_CRITICAL_KEYWORD", FindingSeverity::Critical);
-                const int score = (effSev == FindingSeverity::Critical) ? 90 : 55;
-                addFinding(
-                    "CUSTOM_CRITICAL_KEYWORD",
-                    "custom_critical_keyword",
-                    "Configured critical keyword detected",
-                    Redactor::redactToken(kw, 2, 2),
-                    FindingSeverity::Critical,
-                    FindingConfidence::High,
-                    score);
-                break;
+        if (!needsIpScan && runCustomWarn) {
+            for (const auto& p : config_.warningPatterns) {
+                if (isIpLikePattern(p)) { needsIpScan = true; break; }
             }
         }
-    }
-    if (isCancelled(cancel)) return findings;
+        const std::vector<ExtractedIp> extractedIps = needsIpScan
+            ? extractIpv4Addresses(text, cancel)
+            : std::vector<ExtractedIp>{};
+        if (isCancelled(cancel)) return findings;
 
-    // 10. INTERNAL_URL (avoid blanket localhost flagging)
-    if (config_.isRuleEnabled("INTERNAL_URL") && !config_.internalDomains.empty()) {
-        const std::string lower = toLowerAscii(text);
-        for (const auto& domain : config_.internalDomains) {
-            if (domain.empty()) continue;
-            const std::string lowDomain = toLowerAscii(domain);
-            const std::size_t p = lower.find(lowDomain);
-            if (p != std::string::npos) {
-                // Verify it's part of an http(s) URL
-                const std::size_t schemePos = lower.rfind("://", p);
-                if (schemePos != std::string::npos && p - schemePos <= 32) {
+        if (runCustomCrit) {
+            for (const auto& pat : config_.criticalPatterns) {
+                std::string matched;
+                bool isIpMatch = false;
+                if (matchUnifiedPattern(lowerText, extractedIps, pat, matched, isIpMatch)) {
+                    const auto effSev = config_.effectiveSeverity("CUSTOM_CRITICAL_PATTERN", FindingSeverity::Critical);
+                    const int score = (effSev == FindingSeverity::Critical) ? 90 : 55;
                     addFinding(
-                        "INTERNAL_URL",
-                        "internal_url",
-                        "Configured internal domain URL detected",
-                        "https://" + domain + "/...",
-                        FindingSeverity::Warning,
-                        FindingConfidence::Medium,
-                        48);
+                        "CUSTOM_CRITICAL_PATTERN",
+                        isIpMatch ? "custom_critical_ip" : "custom_critical_pattern",
+                        isIpMatch ? "Configured critical internal IP detected"
+                                  : "Configured critical keyword/pattern detected",
+                        isIpMatch ? matched : Redactor::redactToken(matched, 2, 2),
+                        FindingSeverity::Critical,
+                        FindingConfidence::High,
+                        score);
                     break;
                 }
             }
         }
-    }
-    if (isCancelled(cancel)) return findings;
+        if (isCancelled(cancel)) return findings;
 
-    // 11. INTERNAL_HOSTNAME
-    if (config_.isRuleEnabled("INTERNAL_HOSTNAME") && !config_.internalDnsSuffixes.empty()) {
-        const std::string lower = toLowerAscii(text);
-        bool foundHost = false;
-        for (const auto& suffix : config_.internalDnsSuffixes) {
-            if (suffix.empty()) continue;
-            const std::string lowSuffix = toLowerAscii(suffix);
-            std::size_t search = 0;
-            while (!foundHost) {
-                const std::size_t p = lower.find(lowSuffix, search);
-                if (p == std::string::npos) break;
-                const std::size_t after = p + lowSuffix.size();
-                const bool rightBoundary = (after == lower.size()) ||
-                                           (!std::isalnum(static_cast<unsigned char>(lower[after])) && lower[after] != '-');
-                if (rightBoundary && p > 0 && std::isalnum(static_cast<unsigned char>(lower[p - 1]))) {
-                    std::size_t hostStart = p;
-                    while (hostStart > 0 &&
-                           (std::isalnum(static_cast<unsigned char>(lower[hostStart - 1])) ||
-                            lower[hostStart - 1] == '-' || lower[hostStart - 1] == '.')) {
-                        --hostStart;
-                    }
-                    const std::string_view host = text.substr(hostStart, after - hostStart);
-                    if (host.size() > lowSuffix.size() + 1) {
-                        addFinding(
-                            "INTERNAL_HOSTNAME",
-                            "internal_hostname",
-                            "Possible internal hostname detected",
-                            std::string(host),
-                            FindingSeverity::Warning,
-                            FindingConfidence::Medium,
-                            42);
-                        foundHost = true;
-                        break;
-                    }
-                }
-                search = p + lowSuffix.size();
-            }
-            if (foundHost) break;
-        }
-    }
-    if (isCancelled(cancel)) return findings;
-
-    // 12. INTERNAL_IP (fast linear digit scan for RFC1918 IPv4)
-    if (config_.isRuleEnabled("INTERNAL_IP")) {
-        for (std::size_t i = 0; i < text.size(); ++i) {
-            if ((i & 0xFFFF) == 0 && isCancelled(cancel)) return findings;
-            if (!isAsciiDigit(text[i])) continue;
-            if (i > 0 && (std::isalnum(static_cast<unsigned char>(text[i - 1])) || text[i - 1] == '.')) {
-                continue;
-            }
-            std::size_t end = i;
-            int dots = 0;
-            while (end < text.size() && end - i < 16 && (isAsciiDigit(text[end]) || text[end] == '.')) {
-                if (text[end] == '.') ++dots;
-                ++end;
-            }
-            if (dots == 3) {
-                const bool rightOk = (end == text.size()) ||
-                                     (!std::isalnum(static_cast<unsigned char>(text[end])) && text[end] != '.');
-                const std::string_view candidate = text.substr(i, end - i);
-                if (rightOk && isRfc1918Ipv4(candidate)) {
+        if (runCustomWarn) {
+            for (const auto& pat : config_.warningPatterns) {
+                std::string matched;
+                bool isIpMatch = false;
+                if (matchUnifiedPattern(lowerText, extractedIps, pat, matched, isIpMatch)) {
+                    const auto effSev = config_.effectiveSeverity("CUSTOM_WARNING_PATTERN", FindingSeverity::Warning);
+                    const int score = (effSev == FindingSeverity::Critical) ? 85 : 55;
                     addFinding(
-                        "INTERNAL_IP",
-                        "internal_ip",
-                        "Private/internal IP address detected",
-                        std::string(candidate),
+                        "CUSTOM_WARNING_PATTERN",
+                        isIpMatch ? "custom_warning_ip" : "custom_warning_pattern",
+                        isIpMatch ? "Configured warning internal IP detected"
+                                  : "Configured warning keyword/pattern detected",
+                        matched,
                         FindingSeverity::Warning,
                         FindingConfidence::Medium,
-                        35);
+                        score);
                     break;
                 }
-            }
-            i = end;
-        }
-    }
-    if (isCancelled(cancel)) return findings;
-
-    // 13. CODE_REPOSITORY_PATH
-    if (config_.isRuleEnabled("CODE_REPOSITORY_PATH") && !config_.codeRepositoryPaths.empty()) {
-        const std::string lower = toLowerAscii(text);
-        for (const auto& root : config_.codeRepositoryPaths) {
-            if (root.empty()) continue;
-            if (lower.find(toLowerAscii(root)) != std::string::npos) {
-                addFinding(
-                    "CODE_REPOSITORY_PATH",
-                    "code_repository_path",
-                    "Configured internal source path detected",
-                    root,
-                    FindingSeverity::Warning,
-                    FindingConfidence::Medium,
-                    40);
-                break;
             }
         }
     }

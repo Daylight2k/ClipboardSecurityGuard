@@ -145,8 +145,9 @@ void testSqliteDatabaseAndEventRepository() {
     settings.language = "vi";
     settings.approvalTtlMs = 30000;
     settings.retentionDays = 90;
-    settings.ruleConfig.ruleEnabled["INTERNAL_IP"] = false;
-    settings.ruleConfig.internalDomains = {"wiki.corp", "jira.internal"};
+    settings.ruleConfig.ruleEnabled["SECRET_JWT"] = false;
+    settings.ruleConfig.criticalPatterns = {"10.1*", "SECRET-*"};
+    settings.ruleConfig.warningPatterns = {"*.corp", "INTERNAL ONLY"};
     CSG_EXPECT(db.saveSettings(settings));
 
     const AppSettings loaded = db.loadSettings();
@@ -155,8 +156,9 @@ void testSqliteDatabaseAndEventRepository() {
     CSG_EXPECT(loaded.approvalTtlMs == 30000);
     CSG_EXPECT(loaded.retentionDays == 90);
     CSG_EXPECT(!loaded.storeRawClipboard);
-    CSG_EXPECT(!loaded.ruleConfig.isRuleEnabled("INTERNAL_IP"));
-    CSG_EXPECT(loaded.ruleConfig.internalDomains.size() == 2);
+    CSG_EXPECT(!loaded.ruleConfig.isRuleEnabled("SECRET_JWT"));
+    CSG_EXPECT(loaded.ruleConfig.criticalPatterns.size() == 2);
+    CSG_EXPECT(loaded.ruleConfig.warningPatterns.size() == 2);
 
     // 2. Trusted apps CRUD
     TrustedAppEntry app{};

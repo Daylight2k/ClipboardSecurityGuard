@@ -22,17 +22,8 @@ struct RuleDescriptor {
 struct RuleEngineConfig {
     std::unordered_map<std::string, bool> ruleEnabled;
     std::unordered_map<std::string, FindingSeverity> severityOverrides;
-    std::vector<std::string> internalDnsSuffixes = {
-        ".corp", ".internal", ".intranet", ".local", ".lan"
-    };
-    std::vector<std::string> internalDomains = {
-        "intranet.corp", "git.internal", "wiki.internal"
-    };
-    std::vector<std::string> confidentialMarkers = {
-        "CONFIDENTIAL", "INTERNAL ONLY", "DO NOT DISTRIBUTE", "STRICTLY CONFIDENTIAL"
-    };
-    std::vector<std::string> criticalKeywords;
-    std::vector<std::string> codeRepositoryPaths;
+    std::vector<std::string> criticalPatterns;
+    std::vector<std::string> warningPatterns;
 
     [[nodiscard]] bool isRuleEnabled(const std::string& ruleId, bool defaultVal = true) const {
         const auto it = ruleEnabled.find(ruleId);

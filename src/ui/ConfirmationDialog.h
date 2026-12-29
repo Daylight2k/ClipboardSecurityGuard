@@ -4,6 +4,7 @@
 
 #include <QDialog>
 #include <QLabel>
+#include <QMovie>
 #include <QPushButton>
 #include <QTimer>
 
@@ -38,6 +39,7 @@ private:
     int remainingSeconds_ = 5;
 
     QLabel* countdownLabel_ = nullptr;
+    QMovie* alertMovie_ = nullptr;
     QPushButton* allowOnceBtn_ = nullptr;
     QPushButton* cancelBtn_ = nullptr;
     QPushButton* trustBtn_ = nullptr;

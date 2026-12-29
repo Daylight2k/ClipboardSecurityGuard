@@ -302,11 +302,8 @@ bool Database::saveSettings(const policy::AppSettings& rawSettings) {
     analysisObj["max_text_bytes"] = static_cast<qint64>(s.maxTextBytes);
     analysisObj["safe_max_score"] = s.safeMaxScore;
     analysisObj["warning_max_score"] = s.warningMaxScore;
-    analysisObj["internal_dns_suffixes"] = toJsonArray(s.ruleConfig.internalDnsSuffixes);
-    analysisObj["internal_domains"] = toJsonArray(s.ruleConfig.internalDomains);
-    analysisObj["confidential_markers"] = toJsonArray(s.ruleConfig.confidentialMarkers);
-    analysisObj["critical_keywords"] = toJsonArray(s.ruleConfig.criticalKeywords);
-    analysisObj["code_repository_paths"] = toJsonArray(s.ruleConfig.codeRepositoryPaths);
+    analysisObj["critical_patterns"] = toJsonArray(s.ruleConfig.criticalPatterns);
+    analysisObj["warning_patterns"] = toJsonArray(s.ruleConfig.warningPatterns);
 
     QJsonObject history;
     history["enabled"] = s.historyEnabled;
@@ -382,20 +379,23 @@ policy::AppSettings Database::loadSettings() {
                 s.maxTextBytes = static_cast<std::size_t>(obj.value("max_text_bytes").toInteger(static_cast<qint64>(s.maxTextBytes)));
                 s.safeMaxScore = obj.value("safe_max_score").toInt(s.safeMaxScore);
                 s.warningMaxScore = obj.value("warning_max_score").toInt(s.warningMaxScore);
-                if (obj.contains("internal_dns_suffixes")) {
-                    s.ruleConfig.internalDnsSuffixes = fromJsonArray(obj.value("internal_dns_suffixes").toArray());
+                if (obj.contains("critical_patterns")) {
+                    s.ruleConfig.criticalPatterns = fromJsonArray(obj.value("critical_patterns").toArray());
+                } else {
+                    // Seamless migration from earlier versions: preserve any custom IP ranges or critical keywords
+                    if (obj.contains("internal_ip_ranges")) {
+                        auto oldIps = fromJsonArray(obj.value("internal_ip_ranges").toArray());
+                        s.ruleConfig.criticalPatterns.insert(
+                            s.ruleConfig.criticalPatterns.end(), oldIps.begin(), oldIps.end());
+                    }
+                    if (obj.contains("critical_keywords")) {
+                        auto oldCrit = fromJsonArray(obj.value("critical_keywords").toArray());
+                        s.ruleConfig.criticalPatterns.insert(
+                            s.ruleConfig.criticalPatterns.end(), oldCrit.begin(), oldCrit.end());
+                    }
                 }
-                if (obj.contains("internal_domains")) {
-                    s.ruleConfig.internalDomains = fromJsonArray(obj.value("internal_domains").toArray());
-                }
-                if (obj.contains("confidential_markers")) {
-                    s.ruleConfig.confidentialMarkers = fromJsonArray(obj.value("confidential_markers").toArray());
-                }
-                if (obj.contains("critical_keywords")) {
-                    s.ruleConfig.criticalKeywords = fromJsonArray(obj.value("critical_keywords").toArray());
-                }
-                if (obj.contains("code_repository_paths")) {
-                    s.ruleConfig.codeRepositoryPaths = fromJsonArray(obj.value("code_repository_paths").toArray());
+                if (obj.contains("warning_patterns")) {
+                    s.ruleConfig.warningPatterns = fromJsonArray(obj.value("warning_patterns").toArray());
                 }
             } else if (key == "history") {
                 s.historyEnabled = obj.value("enabled").toBool(s.historyEnabled);

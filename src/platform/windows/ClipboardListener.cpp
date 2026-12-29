@@ -138,11 +138,15 @@ std::uint32_t ClipboardListener::currentSequenceNumber() noexcept {
 }
 
 bool ClipboardListener::clearClipboard(HWND ownerHwnd, std::uint32_t* outNewSequence) noexcept {
-    ClipboardOpenGuard guard(ownerHwnd);
-    if (!guard) {
-        return false;
+    bool ok = false;
+    {
+        ClipboardOpenGuard guard(ownerHwnd);
+        if (!guard) {
+            return false;
+        }
+        ok = (::EmptyClipboard() != FALSE);
     }
-    const bool ok = (::EmptyClipboard() != FALSE);
+    // Read sequence number AFTER CloseClipboard() so any OS-synthesized format bump is included.
     if (ok && outNewSequence != nullptr) {
         *outNewSequence = currentSequenceNumber();
     }
@@ -180,20 +184,24 @@ bool ClipboardListener::setClipboardUtf8Text(
         dst[wideLen] = L'\0';
     }
 
-    ClipboardOpenGuard guard(ownerHwnd);
-    if (!guard) {
-        ::GlobalFree(hMem);
-        return false;
+    {
+        ClipboardOpenGuard guard(ownerHwnd);
+        if (!guard) {
+            ::GlobalFree(hMem);
+            return false;
+        }
+        if (::EmptyClipboard() == FALSE) {
+            ::GlobalFree(hMem);
+            return false;
+        }
+        if (::SetClipboardData(CF_UNICODETEXT, hMem) == nullptr) {
+            ::GlobalFree(hMem);
+            return false;
+        }
+        // Ownership of hMem transferred to the OS clipboard on success.
     }
-    if (::EmptyClipboard() == FALSE) {
-        ::GlobalFree(hMem);
-        return false;
-    }
-    if (::SetClipboardData(CF_UNICODETEXT, hMem) == nullptr) {
-        ::GlobalFree(hMem);
-        return false;
-    }
-    // Ownership of hMem transferred to the OS clipboard on success.
+
+    // Read sequence number AFTER CloseClipboard() so synthesized CF_TEXT/CF_OEMTEXT bumps are included.
     if (outNewSequence != nullptr) {
         *outNewSequence = currentSequenceNumber();
     }

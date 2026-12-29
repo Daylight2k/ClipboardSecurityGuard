@@ -5,8 +5,6 @@
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -14,7 +12,10 @@
 #include <QSpinBox>
 #include <QStackedWidget>
 #include <QTableWidget>
+#include <QTimer>
 
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace csg::ui {
@@ -36,7 +37,8 @@ signals:
     void closeRequested();
 
 private slots:
-    void onSaveClicked();
+    void persistSettings();
+    void scheduleAutoSave();
     void onAddTrustedAppClicked();
     void onRemoveTrustedAppClicked();
     void onClearHistoryClicked();
@@ -46,7 +48,6 @@ private:
     void buildGeneralTab();
     void buildTrustedAppsTab();
     void buildRulesTab();
-    void buildDomainsTab();
     void buildHistoryTab();
     void buildDiagnosticsTab();
 
@@ -64,7 +65,8 @@ private:
     QButtonGroup* tabButtonsGroup_ = nullptr;
     std::vector<QPushButton*> tabButtons_;
     QStackedWidget* pagesStack_ = nullptr;
-    QDialogButtonBox* buttonBox_ = nullptr;
+    QTimer autoSaveTimer_;
+    bool loading_ = false;
 
     // General & Policy
     QLabel* languageLabel_ = nullptr;
@@ -85,12 +87,6 @@ private:
     QLabel* maxTextLabel_ = nullptr;
     QSpinBox* maxTextKbSpin_ = nullptr;
     QLabel* maxTextUnitLabel_ = nullptr;
-    QLabel* safeMaxLabel_ = nullptr;
-    QSpinBox* safeMaxScoreSpin_ = nullptr;
-    QLabel* safeMaxUnitLabel_ = nullptr;
-    QLabel* warnMaxLabel_ = nullptr;
-    QSpinBox* warningMaxScoreSpin_ = nullptr;
-    QLabel* warnMaxUnitLabel_ = nullptr;
 
     // Trusted Apps
     QLabel* trustedWarnLabel_ = nullptr;
@@ -98,20 +94,18 @@ private:
     QPushButton* addTrustedBtn_ = nullptr;
     QPushButton* removeTrustedBtn_ = nullptr;
 
-    // Detection Rules
-    QTableWidget* rulesTable_ = nullptr;
+    // Merged Rules & Keywords tab
+    QLabel* critSectionBadge_ = nullptr;
+    QLabel* critSectionDesc_ = nullptr;
+    QLabel* critPatternsLabel_ = nullptr;
+    QPlainTextEdit* criticalPatternsEdit_ = nullptr;
 
-    // Internal Domains & Markers
-    QLabel* dnsSuffixesLabel_ = nullptr;
-    QPlainTextEdit* dnsSuffixesEdit_ = nullptr;
-    QLabel* internalDomainsLabel_ = nullptr;
-    QPlainTextEdit* internalDomainsEdit_ = nullptr;
-    QLabel* confidentialMarkersLabel_ = nullptr;
-    QPlainTextEdit* confidentialMarkersEdit_ = nullptr;
-    QLabel* criticalKeywordsLabel_ = nullptr;
-    QPlainTextEdit* criticalKeywordsEdit_ = nullptr;
-    QLabel* repoPathsLabel_ = nullptr;
-    QPlainTextEdit* repoPathsEdit_ = nullptr;
+    QLabel* warnSectionBadge_ = nullptr;
+    QLabel* warnSectionDesc_ = nullptr;
+    QLabel* warnPatternsLabel_ = nullptr;
+    QPlainTextEdit* warningPatternsEdit_ = nullptr;
+
+    std::unordered_map<std::string, QCheckBox*> ruleCheckboxes_;
 
     // History
     QCheckBox* historyEnabledCheck_ = nullptr;
