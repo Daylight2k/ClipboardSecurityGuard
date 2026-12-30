@@ -48,6 +48,9 @@ private:
     ToggleSwitch* toggleSwitch_ = nullptr;
     QLabel* statusLabel_ = nullptr;
 
+    ToggleSwitch* maskModeSwitch_ = nullptr;
+    QLabel* maskModeLabel_ = nullptr;
+
     ToggleSwitch* autoStartSwitch_ = nullptr;
     QLabel* autoStartLabel_ = nullptr;
 

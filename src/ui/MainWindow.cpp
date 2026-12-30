@@ -126,7 +126,19 @@ MainWindow::MainWindow(core::CopyGuardController& controller, QWidget* parent)
 
     leftLay->addStretch(1);
 
-    // Aligned mini-switch rows anchored at the bottom: Auto-start & Light/Dark
+    // Aligned mini-switch rows anchored at the bottom: Mask mode, Auto-start & Light/Dark
+    auto* maskRow = new QHBoxLayout();
+    maskRow->setSpacing(8);
+    maskRow->setContentsMargins(4, 0, 0, 0);
+    maskModeSwitch_ = new ToggleSwitch(leftCard);
+    maskModeSwitch_->setFixedSize(40, 22);
+    maskModeSwitch_->setTrackColors(QColor("#9ca3af"), QColor("#10b981"));
+    maskModeLabel_ = new QLabel(I18n::tr("main.mask_full"), leftCard);
+    maskModeLabel_->setStyleSheet("font-size: 11.5px; background: transparent;");
+    maskRow->addWidget(maskModeSwitch_);
+    maskRow->addWidget(maskModeLabel_, 1);
+    leftLay->addLayout(maskRow);
+
     auto* autoRow = new QHBoxLayout();
     autoRow->setSpacing(8);
     autoRow->setContentsMargins(4, 0, 0, 0);
@@ -153,6 +165,11 @@ MainWindow::MainWindow(core::CopyGuardController& controller, QWidget* parent)
     themeRow->addWidget(themeLabel_, 1);
     leftLay->addLayout(themeRow);
 
+    connect(maskModeSwitch_, &ToggleSwitch::clicked, this, [this](bool isPartial) {
+        if (loading_) return;
+        maskModeLabel_->setText(I18n::tr(isPartial ? "main.mask_partial" : "main.mask_full"));
+        persistRightAndLeftSettings();
+    });
     connect(autoStartSwitch_, &ToggleSwitch::clicked, this, [this](bool) {
         if (!loading_) persistRightAndLeftSettings();
     });
@@ -318,6 +335,8 @@ void MainWindow::syncFromController() {
     loading_ = true;
     const auto& s = controller_.settings();
     toggleSwitch_->setCheckedAnimated(s.enabled, false);
+    maskModeSwitch_->setCheckedAnimated(s.partialMask, false);
+    maskModeLabel_->setText(I18n::tr(s.partialMask ? "main.mask_partial" : "main.mask_full"));
     autoStartSwitch_->setCheckedAnimated(s.startWithWindows, false);
     secretsCheck_->setChecked(s.detectSecrets);
     emailCheck_->setChecked(s.detectEmail);
@@ -375,6 +394,7 @@ void MainWindow::applyTheme(bool darkMode) {
         keywordsEdit_->setStyleSheet(
             "QPlainTextEdit { background-color: #0b1120; border: 1px solid #334155; border-radius: 7px; padding: 6px 8px; font-size: 12.5px; color: #f1f5f9; }"
             "QPlainTextEdit:focus { background-color: #0f172a; border: 1.5px solid #3b82f6; }");
+        maskModeLabel_->setStyleSheet("font-size: 11.5px; color: #e2e8f0; background: transparent;");
         autoStartLabel_->setStyleSheet("font-size: 11.5px; color: #e2e8f0; background: transparent;");
         themeLabel_->setStyleSheet("font-size: 11.5px; color: #e2e8f0; background: transparent;");
     } else {
@@ -387,6 +407,7 @@ void MainWindow::applyTheme(bool darkMode) {
         keywordsEdit_->setStyleSheet(
             "QPlainTextEdit { background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 7px; padding: 6px 8px; font-size: 12.5px; color: #0f172a; }"
             "QPlainTextEdit:focus { background-color: #ffffff; border: 1.5px solid #2563eb; }");
+        maskModeLabel_->setStyleSheet("font-size: 11.5px; color: #334155; background: transparent;");
         autoStartLabel_->setStyleSheet("font-size: 11.5px; color: #334155; background: transparent;");
         themeLabel_->setStyleSheet("font-size: 11.5px; color: #334155; background: transparent;");
     }
@@ -396,6 +417,7 @@ void MainWindow::applyTheme(bool darkMode) {
 void MainWindow::persistRightAndLeftSettings() {
     if (loading_) return;
     core::UserSettings s = controller_.settings();
+    s.partialMask = maskModeSwitch_->isChecked();
     s.startWithWindows = autoStartSwitch_->isChecked();
     s.darkMode = themeSwitch_->isChecked();
     s.detectSecrets = secretsCheck_->isChecked();

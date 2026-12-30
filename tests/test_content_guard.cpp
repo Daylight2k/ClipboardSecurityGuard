@@ -113,6 +113,31 @@ void testEmailAndCustomPatternsMasking() {
         auto r2 = customOnly.analyzeAndMask("use my-key here");
         CSG_EXPECT(r2.detected && r2.customCount == 1 && r2.maskedText == "use *** here");
     }
+
+    // Partial masking mode: API key, Email, IPv4, short password, private key, and Vietnamese UTF-8 keyword
+    {
+        GuardConfig pCfg;
+        pCfg.detectSecrets = true;
+        pCfg.detectEmail = true;
+        pCfg.partialMask = true;
+        pCfg.customPatterns = {"192.168.1.*", "dự-án-mật-2026"};
+        ContentGuardEngine pEngine(pCfg);
+
+        auto r1 = pEngine.analyzeAndMask("API_KEY=sk-proj-abc9876543211234");
+        CSG_EXPECT(r1.detected && r1.maskedText == "API_KEY=sk-****1234");
+
+        auto r2 = pEngine.analyzeAndMask("Mail cuong.le@company.vn IP 192.168.1.50");
+        CSG_EXPECT(r2.detected && r2.maskedText == "Mail cu****@c****.vn IP 192.***.***.50");
+
+        auto r3 = pEngine.analyzeAndMask("password=abc123");
+        CSG_EXPECT(r3.detected && r3.maskedText == "password=a****3");
+
+        auto r4 = pEngine.analyzeAndMask("-----BEGIN OPENSSH PRIVATE KEY-----\nAAAAB3Nza\n-----END OPENSSH PRIVATE KEY-----");
+        CSG_EXPECT(r4.detected && r4.maskedText == "***");
+
+        auto r5 = pEngine.analyzeAndMask("Tag dự-án-mật-2026 ok");
+        CSG_EXPECT(r5.detected && r5.maskedText == "Tag dự-****2026 ok");
+    }
 }
 
 void testSettingsAndController() {

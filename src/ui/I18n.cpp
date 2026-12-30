@@ -21,6 +21,8 @@ const std::unordered_map<std::string_view, const char*>& table() {
         {"main.status_on", "Đang bật"},
         {"main.status_off", "Đang tắt"},
         {"main.auto_start", "Mở cùng Windows"},
+        {"main.mask_full", "Che toàn bộ"},
+        {"main.mask_partial", "Che 1 phần"},
         {"main.theme_light", "Sáng"},
         {"main.theme_dark", "Tối"},
         {"main.rules_title", "Tự động phát hiện"},

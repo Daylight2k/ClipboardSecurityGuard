@@ -510,6 +510,109 @@ void detectCustomPatterns(
     }
 }
 
+std::vector<std::size_t> utf8CharOffsets(std::string_view sv) {
+    std::vector<std::size_t> offsets;
+    offsets.reserve(sv.size() + 1);
+    std::size_t i = 0;
+    while (i < sv.size()) {
+        offsets.push_back(i);
+        const unsigned char c = static_cast<unsigned char>(sv[i]);
+        std::size_t step = 1;
+        if ((c & 0xE0) == 0xC0) step = 2;
+        else if ((c & 0xF0) == 0xE0) step = 3;
+        else if ((c & 0xF8) == 0xF0) step = 4;
+        i = std::min(sv.size(), i + step);
+    }
+    offsets.push_back(sv.size());
+    return offsets;
+}
+
+std::string buildPartialMask(std::string_view raw, DetectionCategory category) {
+    // 1. Multi-line private key blocks: ALWAYS mask completely for safety.
+    if (raw.find("-----BEGIN ") != std::string_view::npos || raw.find('\n') != std::string_view::npos) {
+        return "***";
+    }
+
+    // 2. Email: cuong.le@company.vn -> cu****@c****.vn
+    if (category == DetectionCategory::Email) {
+        const std::size_t at = raw.find('@');
+        if (at != std::string_view::npos && at > 0 && at + 2 < raw.size()) {
+            const std::string_view local = raw.substr(0, at);
+            const std::string_view domain = raw.substr(at + 1);
+            const auto localOff = utf8CharOffsets(local);
+            const std::size_t localChars = localOff.size() - 1;
+            const std::size_t keepLocal = (localChars >= 3) ? 2 : 1;
+
+            std::string out(local.substr(0, localOff[keepLocal]));
+            out.append("****@");
+
+            const std::size_t lastDot = domain.rfind('.');
+            const auto domOff = utf8CharOffsets(domain);
+            const std::size_t domChars = domOff.size() - 1;
+            if (lastDot != std::string_view::npos && lastDot > 0 && domChars >= 2) {
+                out.append(domain.substr(0, domOff[1]));
+                out.append("****");
+                out.append(domain.substr(lastDot));
+            } else {
+                out.append("****");
+            }
+            return out;
+        }
+    }
+
+    // 3. IPv4 address: 192.168.1.50 -> 192.***.***.50
+    std::uint32_t ipVal = 0;
+    if (parseIpv4(raw, ipVal)) {
+        const std::size_t firstDot = raw.find('.');
+        const std::size_t lastDot = raw.rfind('.');
+        if (firstDot != std::string_view::npos && lastDot != std::string_view::npos && firstDot < lastDot) {
+            std::string out(raw.substr(0, firstDot));
+            out.append(".***.***.");
+            out.append(raw.substr(lastDot + 1));
+            return out;
+        }
+    }
+
+    // 4. Known API / Cloud / JWT prefixes: sk-proj-abc1234 -> sk-****1234
+    static constexpr std::array<std::string_view, 13> kKnownPrefixes = {
+        "sk_live_", "sk_test_", "glpat-", "xoxb-", "xoxp-",
+        "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "AKIA", "ASIA", "sk-"
+    };
+    for (const auto& prefix : kKnownPrefixes) {
+        if (raw.starts_with(prefix) && raw.size() >= prefix.size() + 6) {
+            std::string out(prefix);
+            out.append("****");
+            out.append(raw.substr(raw.size() - 4));
+            return out;
+        }
+    }
+    if (raw.starts_with("eyJ") && raw.size() >= 12) {
+        std::string out("eyJ****");
+        out.append(raw.substr(raw.size() - 4));
+        return out;
+    }
+
+    // 5. General UTF-8-safe length-adaptive partial masking
+    const auto offs = utf8CharOffsets(raw);
+    const std::size_t charCount = offs.size() - 1;
+    if (charCount <= 4) {
+        return "***";
+    }
+    std::size_t keepStart = 1;
+    std::size_t keepEnd = 1;
+    if (charCount >= 12) {
+        keepStart = 3;
+        keepEnd = 4;
+    } else if (charCount >= 8) {
+        keepStart = 2;
+        keepEnd = 2;
+    }
+    std::string out(raw.substr(0, offs[keepStart]));
+    out.append("****");
+    out.append(raw.substr(offs[charCount - keepEnd]));
+    return out;
+}
+
 } // namespace
 
 ContentGuardEngine::ContentGuardEngine(GuardConfig config) : config_(std::move(config)) {}
@@ -603,7 +706,11 @@ GuardResult ContentGuardEngine::analyzeAndMask(std::string_view utf8Text) const 
         if (s.start > cursor) {
             res.maskedText.append(utf8Text.substr(cursor, s.start - cursor));
         }
-        res.maskedText.append("***");
+        if (config_.partialMask) {
+            res.maskedText.append(buildPartialMask(rawMatch, s.category));
+        } else {
+            res.maskedText.append("***");
+        }
         cursor = s.end;
     }
     if (cursor < utf8Text.size()) {

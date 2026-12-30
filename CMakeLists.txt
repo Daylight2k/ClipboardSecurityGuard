@@ -5,7 +5,7 @@ if(POLICY CMP0141)
 endif()
 
 project(ClipboardSecurityGuard
-    VERSION 1.0.1
+    VERSION 1.0.2
     DESCRIPTION "Lightweight local-only Windows clipboard privacy guard"
     LANGUAGES CXX
 )

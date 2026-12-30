@@ -10,6 +10,7 @@ namespace csg::core {
 struct GuardConfig {
     bool detectSecrets = true;
     bool detectEmail = true;
+    bool partialMask = false;
     std::vector<std::string> customPatterns;
 };
 

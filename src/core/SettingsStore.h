@@ -12,12 +12,13 @@ struct UserSettings {
     bool enabled = true;
     bool startWithWindows = false;
     bool darkMode = false;
+    bool partialMask = false;
     bool detectSecrets = true;
     bool detectEmail = true;
     std::vector<std::string> customPatterns;
 
     [[nodiscard]] GuardConfig toGuardConfig() const {
-        return GuardConfig{detectSecrets, detectEmail, customPatterns};
+        return GuardConfig{detectSecrets, detectEmail, partialMask, customPatterns};
     }
 
     void validate() {}

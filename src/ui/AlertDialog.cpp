@@ -181,7 +181,6 @@ AlertDialog::AlertDialog(
     // Category sections
     auto addCategory = [&](const QString& iconGlyph,
                            const QString& heading,
-                           int totalInCategory,
                            const QStringList& items,
                            int mode /* 0=secret, 1=email, 2=custom */) {
         auto* secWrap = new QVBoxLayout();
@@ -204,7 +203,7 @@ AlertDialog::AlertDialog(
             else if (mode == 1) formatted = maskEmailPreview(formatted);
             lines << fm.elidedText(formatted, Qt::ElideRight, 355);
         }
-        const int remaining = std::max(totalInCategory - static_cast<int>(shown), static_cast<int>(items.size() - shown));
+        const int remaining = static_cast<int>(items.size() - shown);
         if (remaining > 0) {
             lines << I18n::tr("alert.more_items").arg(remaining);
         }
@@ -221,13 +220,13 @@ AlertDialog::AlertDialog(
     };
 
     if (secretCount > 0) {
-        addCategory(QString::fromUtf8("\xF0\x9F\x94\x91"), I18n::tr("alert.item_secret").arg(secretCount), secretCount, secretItems, 0);
+        addCategory(QString::fromUtf8("\xF0\x9F\x94\x91"), I18n::tr("alert.item_secret").arg(secretCount), secretItems, 0);
     }
     if (emailCount > 0) {
-        addCategory(QString::fromUtf8("\xE2\x9C\x89"), I18n::tr("alert.item_email").arg(emailCount), emailCount, emailItems, 1);
+        addCategory(QString::fromUtf8("\xE2\x9C\x89"), I18n::tr("alert.item_email").arg(emailCount), emailItems, 1);
     }
     if (customCount > 0) {
-        addCategory(QString::fromUtf8("\xF0\x9F\x8F\xB7"), I18n::tr("alert.item_custom").arg(customCount), customCount, customItems, 2);
+        addCategory(QString::fromUtf8("\xF0\x9F\x8F\xB7"), I18n::tr("alert.item_custom").arg(customCount), customItems, 2);
     }
 
     auto* questionLbl = new QLabel(I18n::tr("alert.question"), card);

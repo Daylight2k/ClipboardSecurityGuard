@@ -46,6 +46,7 @@ UserSettings SettingsStore::load(const std::filesystem::path& path) {
     s.enabled = obj.value("enabled").toBool(s.enabled);
     s.startWithWindows = obj.value("start_with_windows").toBool(s.startWithWindows);
     s.darkMode = obj.value("dark_mode").toBool(s.darkMode);
+    s.partialMask = obj.value("partial_mask").toBool(s.partialMask);
     s.detectSecrets = obj.value("detect_secrets").toBool(s.detectSecrets);
     s.detectEmail = obj.value("detect_email").toBool(s.detectEmail);
 
@@ -73,6 +74,7 @@ bool SettingsStore::save(const UserSettings& raw, const std::filesystem::path& p
     obj["enabled"] = s.enabled;
     obj["start_with_windows"] = s.startWithWindows;
     obj["dark_mode"] = s.darkMode;
+    obj["partial_mask"] = s.partialMask;
     obj["detect_secrets"] = s.detectSecrets;
     obj["detect_email"] = s.detectEmail;
 
