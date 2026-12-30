@@ -1,9 +1,7 @@
 #pragma once
 
 #include <QDialog>
-#include <QMovie>
 #include <QStringList>
-#include <memory>
 
 namespace csg::ui {
 
@@ -19,9 +17,9 @@ public:
         const QStringList& emailItems,
         const QStringList& customItems,
         QWidget* parent = nullptr);
-    ~AlertDialog() override;
+    ~AlertDialog() override = default;
 
-    // Returns true if user clicked "Hide It", false if "Keep Original".
+    // Returns true if user clicked "Hide Info", false if "Keep Original".
     [[nodiscard]] bool shouldMask() const noexcept { return shouldMask_; }
     [[nodiscard]] bool wasExplicitlyChosen() const noexcept { return explicitlyChosen_; }
 
@@ -36,7 +34,6 @@ private:
     bool shouldMask_ = false;
     bool explicitlyChosen_ = false;
     bool allowProgrammaticClose_ = false;
-    std::unique_ptr<QMovie> gifMovie_;
 };
 
 } // namespace csg::ui

@@ -92,6 +92,7 @@ target_link_libraries(ClipboardSecurityGuard PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    dwmapi
 )
 
 if(MSVC)
@@ -103,12 +104,9 @@ add_custom_command(TARGET ClipboardSecurityGuard POST_BUILD
         "${CMAKE_CURRENT_SOURCE_DIR}/resources/status"
         "$<TARGET_FILE_DIR:ClipboardSecurityGuard>/status"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_CURRENT_SOURCE_DIR}/resources/alerts"
-        "$<TARGET_FILE_DIR:ClipboardSecurityGuard>/alerts"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/resources/icons"
         "$<TARGET_FILE_DIR:ClipboardSecurityGuard>/icons"
-    COMMENT "Copying status GIFs, alert GIFs, and app icons next to executable"
+    COMMENT "Copying status GIFs and app icons next to executable"
 )
 
 # ------------------------------------------------------------------------------

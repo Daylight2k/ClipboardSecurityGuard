@@ -7,67 +7,48 @@
 #include <QPainterPath>
 #include <QPixmap>
 
-#include <atomic>
 #include <unordered_map>
 
 namespace csg::ui {
 
 namespace {
 
-std::atomic<int> g_lang{static_cast<int>(AppLanguage::Vietnamese)};
+const std::unordered_map<std::string_view, const char*>& table() {
+    static const std::unordered_map<std::string_view, const char*> kTable = {
+        {"app.title", "Clipboard Security Guard"},
 
-struct LocalizedEntry {
-    const char* en;
-    const char* vi;
-    const char* ko;
-};
+        // Main window (compact UniKey layout, Vietnamese only)
+        {"main.status_on", "Đang bật"},
+        {"main.status_off", "Đang tắt"},
+        {"main.auto_start", "Mở cùng Windows"},
+        {"main.theme_light", "Sáng"},
+        {"main.theme_dark", "Tối"},
+        {"main.rules_title", "Tự động phát hiện"},
+        {"main.rule_secrets", "Khóa bí mật && Mật khẩu"},
+        {"main.rule_email", "Địa chỉ Email"},
+        {"main.keywords_title", "Từ khóa cần bảo vệ"},
+        {"main.keywords_hint",
+         "Mỗi dòng 1 mục (hỗ trợ * và CIDR)\nVí dụ:\n10.1*\n192.168.1.*\n10.0.0.0/8\nma-noi-bo*"},
 
-const std::unordered_map<std::string_view, LocalizedEntry>& table() {
-    static const std::unordered_map<std::string_view, LocalizedEntry> kTable = {
-        {"app.title", {"Clipboard Security Guard", "Clipboard Security Guard", "Clipboard Security Guard"}},
-
-        // Main window (compact UniKey layout)
-        {"main.status_on", {"Protection ON", "Đang bật", "보호 켜짐"}},
-        {"main.status_off", {"Protection OFF", "Đang tắt", "보호 꺼짐"}},
-        {"main.auto_start", {"Start with Windows", "Mở cùng Windows", "Windows 시작 시 실행"}},
-        {"main.rules_title", {"Auto Detect", "Tự động phát hiện", "자동 감지"}},
-        {"main.rule_secrets", {"Passwords && Secret Keys", "Khóa bí mật && Mật khẩu", "비밀번호 및 비밀 키"}},
-        {"main.rule_email", {"Email Addresses", "Địa chỉ Email", "이메일 주소"}},
-        {"main.keywords_title", {"Protected Keywords", "Từ khóa cần bảo vệ", "보호할 키워드"}},
-        {"main.keywords_hint", {
-            "One per line (supports * and CIDR)\nExample:\n10.1*\n192.168.1.*\n10.0.0.0/8\nSECRET-*",
-            "Mỗi dòng 1 mục (hỗ trợ * và CIDR)\nVí dụ:\n10.1*\n192.168.1.*\n10.0.0.0/8\nma-noi-bo*",
-            "줄당 하나 입력 (* 및 CIDR 지원)\n예:\n10.1*\n192.168.1.*\n10.0.0.0/8\nSECRET-*"}},
-
-        // Red Alert Dialog (compact: GIF + Title + Findings + Question + 2 buttons)
-        {"alert.window_title", {"Security Warning", "Cảnh báo bảo mật", "보안 경고"}},
-        {"alert.headline", {
-            "Sensitive information detected!",
-            "Phát hiện thông tin nhạy cảm!",
-            "민감한 정보가 감지되었습니다!"}},
-        {"alert.question", {
-            "Do you want to replace this content with ***?",
-            "Bạn có muốn thay nội dung này bằng *** không?",
-            "이 내용을 ***로 바꾸시겠습니까?"}},
-        {"alert.item_secret", {"Secret key / Password (%1)", "Khóa bí mật / Mật khẩu (%1)", "비밀 키 / 비밀번호 (%1)"}},
-        {"alert.item_email", {"Email address (%1)", "Địa chỉ Email (%1)", "이메일 주소 (%1)"}},
-        {"alert.item_custom", {"Protected keyword (%1)", "Từ khóa cần bảo vệ (%1)", "보호 키워드 (%1)"}},
-        {"alert.btn_keep", {"Keep Original", "Giữ nguyên", "원본 유지"}},
-        {"alert.btn_mask", {"Hide It", "Ẩn đi", "숨기기"}},
+        // Red Alert Dialog
+        {"alert.window_title", "Cảnh báo bảo mật"},
+        {"alert.headline", "Phát hiện thông tin nhạy cảm!"},
+        {"alert.subtitle", "Clipboard chứa %1 thông tin cần kiểm tra."},
+        {"alert.more_items", "... và %1 mục khác"},
+        {"alert.question", "Bạn có muốn thay nội dung này bằng *** không?"},
+        {"alert.item_secret", "Khóa bí mật / Mật khẩu (%1)"},
+        {"alert.item_email", "Địa chỉ Email (%1)"},
+        {"alert.item_custom", "Từ khóa cần bảo vệ (%1)"},
+        {"alert.btn_keep", "Giữ nguyên"},
+        {"alert.btn_mask", "Che thông tin"},
 
         // Tray icon & menu
-        {"tray.open", {"Open Clipboard Guard", "Mở Clipboard Guard", "Clipboard Guard 열기"}},
-        {"tray.turn_on", {"Turn ON Protection", "Bật bảo vệ", "보호 켜기"}},
-        {"tray.turn_off", {"Turn OFF Protection", "Tắt bảo vệ", "보호 끄기"}},
-        {"tray.exit", {"Exit", "Thoát", "종료"}},
-        {"tray.tooltip_on", {
-            "Clipboard Guard — ON\nClick: Turn OFF • Double-click: Open",
-            "Clipboard Guard — Đang bật\nClick: Tắt nhanh • Double-click: Mở ứng dụng",
-            "Clipboard Guard — 켜짐\n클릭: 끄기 • 더블클릭: 열기"}},
-        {"tray.tooltip_off", {
-            "Clipboard Guard — OFF\nClick: Turn ON • Double-click: Open",
-            "Clipboard Guard — Đang tắt\nClick: Bật nhanh • Double-click: Mở ứng dụng",
-            "Clipboard Guard — 꺼짐\n클릭: 켜기 • 더블클릭: 열기"}}
+        {"tray.open", "Mở Clipboard Guard"},
+        {"tray.turn_on", "Bật bảo vệ"},
+        {"tray.turn_off", "Tắt bảo vệ"},
+        {"tray.exit", "Thoát"},
+        {"tray.tooltip_on", "Clipboard Guard — Đang bật\nClick: Tắt nhanh • Double-click: Mở ứng dụng"},
+        {"tray.tooltip_off", "Clipboard Guard — Đang tắt\nClick: Bật nhanh • Double-click: Mở ứng dụng"}
     };
     return kTable;
 }
@@ -80,7 +61,6 @@ QPixmap renderAppPixmap(int size) {
     p.setRenderHint(QPainter::Antialiasing, true);
 
     const qreal s = static_cast<qreal>(size);
-
     QPainterPath shield;
     shield.moveTo(s * 0.50, s * 0.06);
     shield.lineTo(s * 0.89, s * 0.19);
@@ -101,58 +81,8 @@ QPixmap renderAppPixmap(int size) {
     p.setPen(QPen(Qt::white, std::max(2.0, s * 0.08), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.drawLine(QPointF(s * 0.34, s * 0.52), QPointF(s * 0.45, s * 0.63));
     p.drawLine(QPointF(s * 0.45, s * 0.63), QPointF(s * 0.67, s * 0.39));
-
     return pix;
 }
-
-} // namespace
-
-void I18n::setLanguage(AppLanguage lang) noexcept {
-    g_lang.store(static_cast<int>(lang), std::memory_order_release);
-}
-
-void I18n::setLanguageCode(std::string_view code) noexcept {
-    if (code == "vi") {
-        setLanguage(AppLanguage::Vietnamese);
-    } else if (code == "ko") {
-        setLanguage(AppLanguage::Korean);
-    } else {
-        setLanguage(AppLanguage::English);
-    }
-}
-
-AppLanguage I18n::currentLanguage() noexcept {
-    return static_cast<AppLanguage>(g_lang.load(std::memory_order_acquire));
-}
-
-std::string I18n::currentLanguageCode() {
-    switch (currentLanguage()) {
-        case AppLanguage::Vietnamese: return "vi";
-        case AppLanguage::Korean:     return "ko";
-        case AppLanguage::English:    return "en";
-    }
-    return "vi";
-}
-
-QString I18n::tr(const char* key) {
-    return trKey(key, key);
-}
-
-QString I18n::trKey(std::string_view key, std::string_view fallback) {
-    const auto& t = table();
-    const auto it = t.find(key);
-    if (it == t.end()) {
-        return QString::fromUtf8(fallback.data(), static_cast<qsizetype>(fallback.size()));
-    }
-    switch (currentLanguage()) {
-        case AppLanguage::Vietnamese: return QString::fromUtf8(it->second.vi);
-        case AppLanguage::Korean:     return QString::fromUtf8(it->second.ko);
-        case AppLanguage::English:    return QString::fromUtf8(it->second.en);
-    }
-    return QString::fromUtf8(it->second.en);
-}
-
-namespace {
 
 QIcon loadIconFromDisk(const QString& fileName) {
     const QString appDir = QCoreApplication::applicationDirPath();
@@ -178,6 +108,19 @@ QIcon loadIconFromDisk(const QString& fileName) {
 }
 
 } // namespace
+
+QString I18n::tr(const char* key) {
+    return trKey(key, key);
+}
+
+QString I18n::trKey(std::string_view key, std::string_view fallback) {
+    const auto& t = table();
+    const auto it = t.find(key);
+    if (it == t.end()) {
+        return QString::fromUtf8(fallback.data(), static_cast<qsizetype>(fallback.size()));
+    }
+    return QString::fromUtf8(it->second);
+}
 
 QIcon I18n::createAppIcon() {
     QIcon icon = loadIconFromDisk("app_logo.png");

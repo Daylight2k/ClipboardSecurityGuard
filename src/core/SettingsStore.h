@@ -11,7 +11,7 @@ namespace csg::core {
 struct UserSettings {
     bool enabled = true;
     bool startWithWindows = false;
-    std::string language = "vi"; // "vi", "en", "ko"
+    bool darkMode = false;
     bool detectSecrets = true;
     bool detectEmail = true;
     std::vector<std::string> customPatterns;
@@ -20,11 +20,7 @@ struct UserSettings {
         return GuardConfig{detectSecrets, detectEmail, customPatterns};
     }
 
-    void validate() {
-        if (language != "vi" && language != "en" && language != "ko") {
-            language = "vi";
-        }
-    }
+    void validate() {}
 };
 
 class SettingsStore {

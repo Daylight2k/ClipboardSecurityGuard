@@ -1,6 +1,7 @@
 #include "app/Application.h"
 
 #include "ui/I18n.h"
+#include "ui/Theme.h"
 
 #include <QApplication>
 
@@ -16,14 +17,12 @@ bool Application::start(bool showWindowOnLaunch) {
     controller_ = std::make_unique<core::CopyGuardController>();
     controller_->initialize(true);
 
-    ui::I18n::setLanguageCode(controller_->settings().language);
+    if (auto* qtApp = qobject_cast<QApplication*>(QCoreApplication::instance())) {
+        ui::Theme::apply(*qtApp, controller_->settings().darkMode);
+    }
 
     tray_ = std::make_unique<ui::TrayController>();
     mainWindow_ = std::make_unique<ui::MainWindow>(*controller_);
-
-    connect(mainWindow_.get(), &ui::MainWindow::languageChanged, this, [this]() {
-        tray_->retranslateUi();
-    });
 
     connect(controller_.get(), &core::CopyGuardController::enabledChanged,
             tray_.get(), &ui::TrayController::updateEnabled);

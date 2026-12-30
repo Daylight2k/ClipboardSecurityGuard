@@ -126,7 +126,7 @@ void testSettingsAndController() {
     UserSettings s;
     s.enabled = true;
     s.startWithWindows = false;
-    s.language = "vi";
+    s.darkMode = true;
     s.detectSecrets = true;
     s.detectEmail = true;
     s.customPatterns = {"10.1*", "SECRET-*"};
@@ -134,7 +134,7 @@ void testSettingsAndController() {
 
     const UserSettings loaded = SettingsStore::load(tmpPath);
     CSG_EXPECT(loaded.enabled == true);
-    CSG_EXPECT(loaded.language == "vi");
+    CSG_EXPECT(loaded.darkMode == true);
     CSG_EXPECT(loaded.detectSecrets == true);
     CSG_EXPECT(loaded.detectEmail == true);
     CSG_EXPECT(loaded.customPatterns.size() == 2);

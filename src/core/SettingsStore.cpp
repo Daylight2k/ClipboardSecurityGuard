@@ -45,7 +45,7 @@ UserSettings SettingsStore::load(const std::filesystem::path& path) {
     const QJsonObject obj = doc.object();
     s.enabled = obj.value("enabled").toBool(s.enabled);
     s.startWithWindows = obj.value("start_with_windows").toBool(s.startWithWindows);
-    s.language = obj.value("language").toString(QString::fromStdString(s.language)).toStdString();
+    s.darkMode = obj.value("dark_mode").toBool(s.darkMode);
     s.detectSecrets = obj.value("detect_secrets").toBool(s.detectSecrets);
     s.detectEmail = obj.value("detect_email").toBool(s.detectEmail);
 
@@ -72,7 +72,7 @@ bool SettingsStore::save(const UserSettings& raw, const std::filesystem::path& p
     QJsonObject obj;
     obj["enabled"] = s.enabled;
     obj["start_with_windows"] = s.startWithWindows;
-    obj["language"] = QString::fromStdString(s.language);
+    obj["dark_mode"] = s.darkMode;
     obj["detect_secrets"] = s.detectSecrets;
     obj["detect_email"] = s.detectEmail;
 

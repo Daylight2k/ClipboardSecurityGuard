@@ -3,12 +3,10 @@
 #include "core/CopyGuardController.h"
 #include "ui/ToggleSwitch.h"
 
-#include <QButtonGroup>
 #include <QCheckBox>
 #include <QLabel>
 #include <QMovie>
 #include <QPlainTextEdit>
-#include <QPushButton>
 #include <QTimer>
 #include <QWidget>
 
@@ -24,10 +22,10 @@ public:
     ~MainWindow() override;
 
     void syncFromController();
-    void retranslateUi();
+    void applyTheme(bool darkMode);
 
 signals:
-    void languageChanged();
+    void themeChanged(bool darkMode);
 
 protected:
     void closeEvent(QCloseEvent* event) override;
@@ -49,12 +47,12 @@ private:
 
     ToggleSwitch* toggleSwitch_ = nullptr;
     QLabel* statusLabel_ = nullptr;
-    QCheckBox* autoStartCheck_ = nullptr;
 
-    QButtonGroup* langGroup_ = nullptr;
-    QPushButton* viBtn_ = nullptr;
-    QPushButton* enBtn_ = nullptr;
-    QPushButton* koBtn_ = nullptr;
+    ToggleSwitch* autoStartSwitch_ = nullptr;
+    QLabel* autoStartLabel_ = nullptr;
+
+    ToggleSwitch* themeSwitch_ = nullptr;
+    QLabel* themeLabel_ = nullptr;
 
     // Right column (1:2 vertical split: Rules top, tall Keywords/IPs bottom)
     QLabel* rulesTitleLabel_ = nullptr;

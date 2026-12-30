@@ -20,8 +20,7 @@ int main(int argc, char* argv[]) {
     qtApp.setOrganizationName("ClipboardSecurityGuard");
     qtApp.setQuitOnLastWindowClosed(false);
     qtApp.setStyle(csg::ui::Theme::createStyle());
-    qtApp.setPalette(csg::ui::Theme::lightPalette());
-    qtApp.setStyleSheet(csg::ui::Theme::appStylesheet());
+    csg::ui::Theme::apply(qtApp, false);
     qtApp.setWindowIcon(csg::ui::I18n::createAppIcon());
 
     const QStringList args = qtApp.arguments();

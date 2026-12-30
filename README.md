@@ -4,52 +4,51 @@
 
 # Clipboard Security Guard
 
-**Clipboard Security Guard** is a lightweight, 100% local Windows utility designed for everyday users — compact like UniKey, zero setup required. Whenever you copy text containing secrets, emails, or your own protected keywords/internal IPs, it quarantines the clipboard and pops up a clean red warning letting you **replace sensitive parts with `***`** in one click or **keep the original** (preserving Excel/Word formatting).
+**Clipboard Security Guard** là công cụ bảo vệ Clipboard siêu gọn nhẹ (kiểu **UniKey**) chạy **100% nội bộ trên Windows**, thiết kế tối giản cho người dùng phổ thông. Mỗi khi bạn sao chép văn bản có chứa mật khẩu, khóa bí mật, email hoặc từ khóa/IP nội bộ cần bảo vệ, ứng dụng sẽ lập tức giữ tạm clipboard và hiện cảnh báo rõ ràng để bạn bấm **Che thông tin (`***`)** chỉ với 1 click hoặc **Giữ nguyên** toàn bộ định dạng gốc.
 
 ---
 
-## Visual Overview
+## Giao diện ứng dụng
 
-### Compact Main Window (UniKey Style)
-Everything on one tiny, non-tech-friendly screen — animated ON/OFF status GIFs, a single ON/OFF toggle switch, auto-start with Windows, 2 simple checkboxes, and a tall auto-saving keyword box:
+### Cửa sổ chính gọn nhẹ kiểu UniKey (Hỗ trợ Sáng / Tối)
+Toàn bộ thao tác nằm gọn trên 1 màn hình duy nhất — GIF chú chó Husky hiển thị trạng thái Bật/Tắt, công tắc gạt Bật/Tắt, 2 công tắc **Mở cùng Windows** & **Sáng / Tối** ở đáy, 2 ô tích dễ hiểu và ô nhập **Từ khóa cần bảo vệ** tự động lưu ngay khi gõ:
 
 <p align="center">
-  <img src="docs/images/main-window-preview.jpg" alt="Clipboard Security Guard Main Window" width="82%" />
+  <img src="docs/images/main-window-preview.jpg" alt="Giao diện chính Clipboard Security Guard" width="82%" />
 </p>
 
-### Red Security Warning Popup
-When sensitive content is copied, Clipboard Security Guard immediately holds the clipboard so nothing can be pasted by accident, lists each detected item clearly by category, and lets you choose **Hide It** (replaces sensitive parts with `***` while preserving Excel cell colors/tables) or **Keep Original**:
+### Hộp thoại cảnh báo bảo mật (Khóa dán trước khi xác nhận)
+Ngay khi phát hiện dữ liệu nhạy cảm, ứng dụng khóa tạm clipboard để tránh lỡ tay dán nhầm, liệt kê rõ từng nhóm phát hiện (đã che gọn phần nhạy cảm) và cho bạn chọn **Giữ nguyên** hoặc **Che thông tin**:
 
 <p align="center">
-  <img src="docs/images/alert-dialog-preview.jpg" alt="Security Warning Dialog" width="80%" />
+  <img src="docs/images/alert-dialog-preview.jpg" alt="Hộp thoại cảnh báo bảo mật" width="80%" />
 </p>
 
 ---
 
-## Key Features
+## Tính năng nổi bật
 
-- **100% Local & Private:** Runs completely offline on your PC. Nothing is ever uploaded, logged, or saved to disk. Temporary RAM buffers are wiped with `SecureZeroMemory` immediately after your choice.
-- **Compact UniKey-Style Window:**
-  - **Left panel:** Separate animated GIFs for **ON** (`status/on.gif`) and **OFF** (`status/off.gif`), one-click **ON/OFF** switch, **Start with Windows** checkbox, and quick **VI / EN / KO** language switcher.
-  - **Right panel (1:2 layout):** 2 simple checkboxes (**Passwords & Secret Keys**, **Email Addresses**) above a tall auto-saving text box for **Protected Keywords** (supports `*` wildcards, internal IP prefixes, and CIDR ranges).
-- **Safe Copy Quarantine + One-Click `***` Masking:**
-  - Works everywhere — including `Ctrl+V`, Right-Click → Paste, and `Win+V` (no keyboard hook required).
-  - **Quarantines clipboard before confirmation** so accidental pastes cannot leak data while the popup is open; copying again while a popup is open automatically updates to the latest copy.
-  - **Excel & Rich Format Preservation:**
-    - Clicking **Hide It** replaces only the sensitive text with `***` in both plain text and `HTML Format` (preserving Excel cell colors, borders, and table layout up to 32 MB HTML).
-    - Clicking **Keep Original** restores all snapshotted formats (up to 64 MB total RAM cap) including Excel colors, borders, and formulas.
-  - Silently ignores images, files, and oversized text (> 4 MB) so everyday workflow is never interrupted.
-- **UniKey-Style System Tray:**
-  - **Single-click** tray icon: Toggle **ON / OFF** immediately.
-  - **Double-click** tray icon: Open the window.
-  - **Close (`×`)** minimizes quietly to the system tray.
-- **Customizable GIFs:** Replace `status/on.gif`, `status/off.gif`, or `alerts/alert.gif` next to `ClipboardSecurityGuard.exe` with your own animated GIFs anytime.
+- **100% cục bộ & riêng tư:** Chạy hoàn toàn offline trên máy tính của bạn. Không gửi dữ liệu ra mạng, không ghi log, không lưu lịch sử clipboard ra ổ cứng. Mọi bộ đệm tạm trong RAM đều được xóa sạch bằng `SecureZeroMemory` ngay sau khi bạn xác nhận.
+- **Giao diện siêu gọn cho người dùng phổ thông:**
+  - **Cột trái:** GIF Husky theo 2 trạng thái **Bật** (`status/on.gif`) và **Tắt** (`status/off.gif`), công tắc **Bật / Tắt** mượt mà, công tắc **Mở cùng Windows** (có icon Windows khi bật), và công tắc **Sáng / Tối** (có icon mặt trời / mặt trăng ngay trong switch).
+  - **Cột phải (tỉ lệ 1 : 2):** 2 ô tích gọn gàng (**Khóa bí mật & Mật khẩu**, **Địa chỉ Email**) ở trên và ô nhập cao **Từ khóa cần bảo vệ** ở dưới (hỗ trợ từ khóa thường, ký tự đại diện `*`, tiền tố IP và dải CIDR — tự động lưu ngay khi gõ).
+- **Khóa Clipboard an toàn & Che bằng `***` chỉ với 1 click:**
+  - Hoạt động với mọi cách dán (`Ctrl+V`, chuột phải → Dán, `Win+V`) mà không cần cài keyboard hook.
+  - **Khóa tạm clipboard trước khi xác nhận** nên không thể lỡ tay dán lộ khi hộp thoại đang mở; nếu bạn copy nội dung mới trong lúc hộp thoại đang mở, cảnh báo tự động cập nhật theo lần copy mới nhất (hoặc tự đóng nếu nội dung mới an toàn).
+  - **Giữ nguyên định dạng bảng Excel / Word:**
+    - Bấm **Che thông tin**: tự động thay đúng các đoạn nhạy cảm bằng `***` trên cả văn bản thuần lẫn `HTML Format` (giữ màu nền ô, viền, bố cục bảng Excel lên tới 32 MB HTML).
+    - Bấm **Giữ nguyên**: khôi phục nguyên vẹn toàn bộ định dạng gốc trên clipboard (màu sắc, viền, công thức Excel, tối đa 64 MB RAM tạm).
+  - Tự động bỏ qua ảnh, tệp tin và văn bản quá lớn (> 4 MB) để không làm gián đoạn công việc.
+- **Icon khay hệ thống (Taskbar) kiểu UniKey:**
+  - **1 click:** Bật / Tắt nhanh (đổi ngay giữa icon khiên xanh có Husky và icon khiên xám trơn).
+  - **Double-click:** Mở cửa sổ chính.
+  - Bấm dấu `×` sẽ thu gọn êm xuống khay hệ thống.
 
 ---
 
-## How to Use
+## Hướng dẫn sử dụng
 
-1. Download `ClipboardSecurityGuard-vX.Y.Z-win64.zip` from [Releases](https://github.com/Daylight2k/ClipboardSecurityGuard/releases) and extract it anywhere.
-2. Double-click **`ClipboardSecurityGuard.exe`**.
-3. Turn the switch **ON**, pick your checkboxes, and optionally type any protected keywords or internal IP ranges (one per line, e.g. `10.1*`, `192.168.1.*`, `10.0.0.0/8`, `SECRET-*`).
-4. Copy text normally — if anything sensitive is detected, click **Hide It** to replace sensitive parts with `***`, or **Keep Original** to restore the original clipboard.
+1. Tải bản portable (`ClipboardSecurityGuard-v1.0.0-win64.zip`) tại mục [Releases](https://github.com/Daylight2k/ClipboardSecurityGuard/releases) và giải nén vào bất kỳ thư mục nào.
+2. Mở **`ClipboardSecurityGuard.exe`**.
+3. Gạt công tắc sang **Đang bật**, tích chọn các mục cần kiểm tra và nhập thêm **Từ khóa cần bảo vệ** nếu muốn (mỗi dòng 1 mục, ví dụ `10.1*`, `192.168.1.*`, `10.0.0.0/8`, `ma-noi-bo*`).
+4. Copy nội dung như bình thường — khi có thông tin nhạy cảm, bấm **Che thông tin** để thay phần nhạy cảm bằng `***` rồi dán an toàn, hoặc bấm **Giữ nguyên** để giữ lại bản gốc.

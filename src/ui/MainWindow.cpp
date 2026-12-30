@@ -1,7 +1,9 @@
 #include "ui/MainWindow.h"
 
 #include "ui/I18n.h"
+#include "ui/Theme.h"
 
+#include <QApplication>
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDir>
@@ -122,47 +124,44 @@ MainWindow::MainWindow(core::CopyGuardController& controller, QWidget* parent)
     statusLabel_->setStyleSheet("font-size: 13px; font-weight: 700; background: transparent;");
     leftLay->addWidget(statusLabel_);
 
-    leftLay->addSpacing(4);
-
-    autoStartCheck_ = new QCheckBox(leftCard);
-    autoStartCheck_->setStyleSheet("font-size: 12px; background: transparent;");
-    leftLay->addWidget(autoStartCheck_, 0, Qt::AlignHCenter);
-
     leftLay->addStretch(1);
 
-    // Compact language switcher (VI | EN | KO)
-    auto* langRow = new QHBoxLayout();
-    langRow->setSpacing(4);
-    langRow->setContentsMargins(0, 0, 0, 0);
-    langGroup_ = new QButtonGroup(this);
-    langGroup_->setExclusive(true);
+    // Aligned mini-switch rows anchored at the bottom: Auto-start & Light/Dark
+    auto* autoRow = new QHBoxLayout();
+    autoRow->setSpacing(8);
+    autoRow->setContentsMargins(4, 0, 0, 0);
+    autoStartSwitch_ = new ToggleSwitch(leftCard);
+    autoStartSwitch_->setFixedSize(40, 22);
+    autoStartSwitch_->setTrackColors(QColor("#9ca3af"), QColor("#0078d4"));
+    autoStartSwitch_->setIconMode(SwitchIconMode::WindowsLogo);
+    autoStartLabel_ = new QLabel(I18n::tr("main.auto_start"), leftCard);
+    autoStartLabel_->setStyleSheet("font-size: 11.5px; background: transparent;");
+    autoRow->addWidget(autoStartSwitch_);
+    autoRow->addWidget(autoStartLabel_, 1);
+    leftLay->addLayout(autoRow);
 
-    auto makeLangBtn = [&](const QString& label, const QString& code) {
-        auto* btn = new QPushButton(label, leftCard);
-        btn->setCheckable(true);
-        btn->setCursor(Qt::PointingHandCursor);
-        btn->setFixedHeight(24);
-        btn->setProperty("langCode", code);
-        btn->setStyleSheet(
-            "QPushButton { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; border-radius: 5px; font-size: 11px; font-weight: 600; padding: 0 6px; }"
-            "QPushButton:hover { background: #e2e8f0; }"
-            "QPushButton:checked { background: #2563eb; color: #ffffff; border-color: #2563eb; }");
-        langGroup_->addButton(btn);
-        langRow->addWidget(btn);
-        connect(btn, &QPushButton::clicked, this, [this, code]() {
-            if (loading_) return;
-            I18n::setLanguageCode(code.toStdString());
-            persistRightAndLeftSettings();
-            retranslateUi();
-            emit languageChanged();
-        });
-        return btn;
-    };
+    auto* themeRow = new QHBoxLayout();
+    themeRow->setSpacing(8);
+    themeRow->setContentsMargins(4, 0, 0, 0);
+    themeSwitch_ = new ToggleSwitch(leftCard);
+    themeSwitch_->setFixedSize(40, 22);
+    themeSwitch_->setTrackColors(QColor("#e2e8f0"), QColor("#1e293b"));
+    themeSwitch_->setIconMode(SwitchIconMode::ThemeSunMoon);
+    themeLabel_ = new QLabel(I18n::tr("main.theme_light"), leftCard);
+    themeLabel_->setStyleSheet("font-size: 11.5px; background: transparent;");
+    themeRow->addWidget(themeSwitch_);
+    themeRow->addWidget(themeLabel_, 1);
+    leftLay->addLayout(themeRow);
 
-    viBtn_ = makeLangBtn("VI", "vi");
-    enBtn_ = makeLangBtn("EN", "en");
-    koBtn_ = makeLangBtn("KO", "ko");
-    leftLay->addLayout(langRow);
+    connect(autoStartSwitch_, &ToggleSwitch::clicked, this, [this](bool) {
+        if (!loading_) persistRightAndLeftSettings();
+    });
+    connect(themeSwitch_, &ToggleSwitch::clicked, this, [this](bool isDark) {
+        if (loading_) return;
+        persistRightAndLeftSettings();
+        applyTheme(isDark);
+        emit themeChanged(isDark);
+    });
 
     root->addWidget(leftCard);
 
@@ -224,9 +223,6 @@ MainWindow::MainWindow(core::CopyGuardController& controller, QWidget* parent)
         if (loading_) return;
         controller_.setEnabled(checked);
     });
-    connect(autoStartCheck_, &QCheckBox::toggled, this, [this]() {
-        if (!loading_) persistRightAndLeftSettings();
-    });
     connect(secretsCheck_, &QCheckBox::toggled, this, [this]() {
         if (!loading_) persistRightAndLeftSettings();
     });
@@ -242,7 +238,7 @@ MainWindow::MainWindow(core::CopyGuardController& controller, QWidget* parent)
         toggleSwitch_->setCheckedAnimated(en, true);
         loading_ = false;
         updateStatusGif(en);
-        retranslateUi();
+        applyTheme(controller_.settings().darkMode);
     });
 
     leftCard->installEventFilter(this);
@@ -253,8 +249,14 @@ MainWindow::MainWindow(core::CopyGuardController& controller, QWidget* parent)
     kwCard->installEventFilter(this);
     keywordsTitleLabel_->installEventFilter(this);
 
+    rulesTitleLabel_->setText(I18n::tr("main.rules_title"));
+    secretsCheck_->setText(I18n::tr("main.rule_secrets"));
+    emailCheck_->setText(I18n::tr("main.rule_email"));
+    keywordsTitleLabel_->setText(I18n::tr("main.keywords_title"));
+    keywordsEdit_->setPlaceholderText(I18n::tr("main.keywords_hint"));
+
     syncFromController();
-    retranslateUi();
+    applyTheme(controller_.settings().darkMode);
 }
 
 MainWindow::~MainWindow() {
@@ -316,14 +318,12 @@ void MainWindow::syncFromController() {
     loading_ = true;
     const auto& s = controller_.settings();
     toggleSwitch_->setCheckedAnimated(s.enabled, false);
-    autoStartCheck_->setChecked(s.startWithWindows);
+    autoStartSwitch_->setCheckedAnimated(s.startWithWindows, false);
     secretsCheck_->setChecked(s.detectSecrets);
     emailCheck_->setChecked(s.detectEmail);
     keywordsEdit_->setPlainText(joinLines(s.customPatterns));
 
-    if (s.language == "en") enBtn_->setChecked(true);
-    else if (s.language == "ko") koBtn_->setChecked(true);
-    else viBtn_->setChecked(true);
+    themeSwitch_->setCheckedAnimated(s.darkMode, false);
 
     loading_ = false;
     updateStatusGif(s.enabled);
@@ -356,30 +356,51 @@ void MainWindow::updateStatusGif(bool enabled) {
     gifLabel_->setPixmap(renderFallbackStatusIcon(enabled, 92));
 }
 
-void MainWindow::retranslateUi() {
-    setWindowTitle(I18n::tr("app.title"));
+void MainWindow::applyTheme(bool darkMode) {
+    if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance())) {
+        Theme::apply(*app, darkMode);
+    }
+    Theme::applyWindowTitleBar(this, darkMode);
+
     const bool en = controller_.isEnabled();
     statusLabel_->setText(I18n::tr(en ? "main.status_on" : "main.status_off"));
-    statusLabel_->setStyleSheet(en
-        ? "font-size: 13px; font-weight: 700; color: #15803d; background: transparent;"
-        : "font-size: 13px; font-weight: 700; color: #64748b; background: transparent;");
-
-    autoStartCheck_->setText(I18n::tr("main.auto_start"));
-    rulesTitleLabel_->setText(I18n::tr("main.rules_title"));
-    secretsCheck_->setText(I18n::tr("main.rule_secrets"));
-    emailCheck_->setText(I18n::tr("main.rule_email"));
-    keywordsTitleLabel_->setText(I18n::tr("main.keywords_title"));
-    keywordsEdit_->setPlaceholderText(I18n::tr("main.keywords_hint"));
+    themeLabel_->setText(I18n::tr(darkMode ? "main.theme_dark" : "main.theme_light"));
+    if (darkMode) {
+        statusLabel_->setStyleSheet(en
+            ? "font-size: 13px; font-weight: 700; color: #4ade80; background: transparent;"
+            : "font-size: 13px; font-weight: 700; color: #94a3b8; background: transparent;");
+        gifLabel_->setStyleSheet("background-color: #0b1120; border: 1px solid #1e293b; border-radius: 12px;");
+        rulesTitleLabel_->setStyleSheet("font-size: 12.5px; font-weight: 700; color: #f8fafc; background: transparent;");
+        keywordsTitleLabel_->setStyleSheet("font-size: 12.5px; font-weight: 700; color: #f8fafc; background: transparent;");
+        keywordsEdit_->setStyleSheet(
+            "QPlainTextEdit { background-color: #0b1120; border: 1px solid #334155; border-radius: 7px; padding: 6px 8px; font-size: 12.5px; color: #f1f5f9; }"
+            "QPlainTextEdit:focus { background-color: #0f172a; border: 1.5px solid #3b82f6; }");
+        autoStartLabel_->setStyleSheet("font-size: 11.5px; color: #e2e8f0; background: transparent;");
+        themeLabel_->setStyleSheet("font-size: 11.5px; color: #e2e8f0; background: transparent;");
+    } else {
+        statusLabel_->setStyleSheet(en
+            ? "font-size: 13px; font-weight: 700; color: #15803d; background: transparent;"
+            : "font-size: 13px; font-weight: 700; color: #64748b; background: transparent;");
+        gifLabel_->setStyleSheet("background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px;");
+        rulesTitleLabel_->setStyleSheet("font-size: 12.5px; font-weight: 700; color: #0f172a; background: transparent;");
+        keywordsTitleLabel_->setStyleSheet("font-size: 12.5px; font-weight: 700; color: #0f172a; background: transparent;");
+        keywordsEdit_->setStyleSheet(
+            "QPlainTextEdit { background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 7px; padding: 6px 8px; font-size: 12.5px; color: #0f172a; }"
+            "QPlainTextEdit:focus { background-color: #ffffff; border: 1.5px solid #2563eb; }");
+        autoStartLabel_->setStyleSheet("font-size: 11.5px; color: #334155; background: transparent;");
+        themeLabel_->setStyleSheet("font-size: 11.5px; color: #334155; background: transparent;");
+    }
+    update();
 }
 
 void MainWindow::persistRightAndLeftSettings() {
     if (loading_) return;
     core::UserSettings s = controller_.settings();
-    s.startWithWindows = autoStartCheck_->isChecked();
+    s.startWithWindows = autoStartSwitch_->isChecked();
+    s.darkMode = themeSwitch_->isChecked();
     s.detectSecrets = secretsCheck_->isChecked();
     s.detectEmail = emailCheck_->isChecked();
     s.customPatterns = splitLines(keywordsEdit_->toPlainText());
-    s.language = I18n::currentLanguageCode();
     controller_.updateSettings(s);
 }
 
