@@ -4,6 +4,9 @@
 #include "ui/Theme.h"
 
 #include <QCloseEvent>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QFontMetrics>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -17,6 +20,22 @@
 namespace csg::ui {
 
 namespace {
+
+QString resolveAlertGifPath() {
+    const QString appDir = QCoreApplication::applicationDirPath();
+    const QStringList candidates = {
+        QDir(appDir).filePath("alerts/alert.gif"),
+        QDir(appDir).filePath("resources/alerts/alert.gif"),
+        QDir(appDir).filePath("../resources/alerts/alert.gif"),
+        QDir(appDir).filePath("../../resources/alerts/alert.gif")
+    };
+    for (const QString& path : candidates) {
+        if (QFileInfo::exists(path)) {
+            return path;
+        }
+    }
+    return {};
+}
 
 QPixmap renderShieldAlertIcon(int size) {
     QPixmap pix(size, size);
@@ -118,9 +137,25 @@ AlertDialog::AlertDialog(
     headerRow->setSpacing(12);
 
     auto* iconLbl = new QLabel(card);
-    iconLbl->setFixedSize(44, 44);
-    iconLbl->setStyleSheet("border: none; background: transparent;");
-    iconLbl->setPixmap(renderShieldAlertIcon(44));
+    iconLbl->setFixedSize(54, 54);
+    iconLbl->setAlignment(Qt::AlignCenter);
+    iconLbl->setStyleSheet(dark
+        ? "border: none; background: #1e293b; border-radius: 10px;"
+        : "border: none; background: #fef2f2; border-radius: 10px;");
+
+    const QString gifPath = resolveAlertGifPath();
+    if (!gifPath.isEmpty()) {
+        auto movie = std::make_unique<QMovie>(gifPath);
+        if (movie->isValid()) {
+            movie->setScaledSize(QSize(50, 50));
+            iconLbl->setMovie(movie.get());
+            movie->start();
+            gifMovie_ = std::move(movie);
+        }
+    }
+    if (!gifMovie_) {
+        iconLbl->setPixmap(renderShieldAlertIcon(50));
+    }
     headerRow->addWidget(iconLbl, 0, Qt::AlignVCenter);
 
     auto* titleCol = new QVBoxLayout();
@@ -242,6 +277,12 @@ AlertDialog::AlertDialog(
     root->addLayout(btnRow);
 
     adjustSize();
+}
+
+AlertDialog::~AlertDialog() {
+    if (gifMovie_) {
+        gifMovie_->stop();
+    }
 }
 
 void AlertDialog::forceCloseWithoutResolve() {

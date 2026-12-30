@@ -5,7 +5,7 @@ if(POLICY CMP0141)
 endif()
 
 project(ClipboardSecurityGuard
-    VERSION 1.0.0
+    VERSION 1.0.1
     DESCRIPTION "Lightweight local-only Windows clipboard privacy guard"
     LANGUAGES CXX
 )
@@ -104,9 +104,12 @@ add_custom_command(TARGET ClipboardSecurityGuard POST_BUILD
         "${CMAKE_CURRENT_SOURCE_DIR}/resources/status"
         "$<TARGET_FILE_DIR:ClipboardSecurityGuard>/status"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/resources/alerts"
+        "$<TARGET_FILE_DIR:ClipboardSecurityGuard>/alerts"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/resources/icons"
         "$<TARGET_FILE_DIR:ClipboardSecurityGuard>/icons"
-    COMMENT "Copying status GIFs and app icons next to executable"
+    COMMENT "Copying status GIFs, alert GIFs, and app icons next to executable"
 )
 
 # ------------------------------------------------------------------------------

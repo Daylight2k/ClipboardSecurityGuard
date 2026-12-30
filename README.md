@@ -48,7 +48,7 @@ Ngay khi phát hiện dữ liệu nhạy cảm, ứng dụng khóa tạm clipboa
 
 ## Hướng dẫn sử dụng
 
-1. Tải bản portable (`ClipboardSecurityGuard-v1.0.0-win64.zip`) tại mục [Releases](https://github.com/Daylight2k/ClipboardSecurityGuard/releases) và giải nén vào bất kỳ thư mục nào.
+1. Tải bản portable (`ClipboardSecurityGuard-v1.0.1-win64.zip`) tại mục [Releases](https://github.com/Daylight2k/ClipboardSecurityGuard/releases) và giải nén vào bất kỳ thư mục nào.
 2. Mở **`ClipboardSecurityGuard.exe`**.
 3. Gạt công tắc sang **Đang bật**, tích chọn các mục cần kiểm tra và nhập thêm **Từ khóa cần bảo vệ** nếu muốn (mỗi dòng 1 mục, ví dụ `10.1*`, `192.168.1.*`, `10.0.0.0/8`, `ma-noi-bo*`).
 4. Copy nội dung như bình thường — khi có thông tin nhạy cảm, bấm **Che thông tin** để thay phần nhạy cảm bằng `***` rồi dán an toàn, hoặc bấm **Giữ nguyên** để giữ lại bản gốc.
