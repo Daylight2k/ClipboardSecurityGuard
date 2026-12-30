@@ -1,10 +1,8 @@
 #pragma once
 
-#include "enforcement/PasteCoordinator.h"
-#include "storage/Database.h"
-#include "ui/ConfirmationDialog.h"
-#include "ui/DashboardWindow.h"
-#include "ui/SettingsWindow.h"
+#include "core/CopyGuardController.h"
+#include "ui/AlertDialog.h"
+#include "ui/MainWindow.h"
 #include "ui/TrayController.h"
 
 #include <QObject>
@@ -21,22 +19,26 @@ public:
     explicit Application(QObject* parent = nullptr);
     ~Application() override;
 
-    [[nodiscard]] bool start(bool showDashboardOnLaunch = false);
+    bool start(bool showWindowOnLaunch);
     void shutdown();
 
 private slots:
-    void onToggleMonitoring();
-    void onConfirmationRequested(const csg::enforcement::PendingPastePrompt& prompt);
-    void onConfirmationInvalidated(std::uint64_t requestId, const QString& reason);
-    void onSnapshotAnalyzed(const csg::ClipboardSnapshot& snapshot);
-    void onMonitorOnlyAlert(const QString& title, const QString& body);
+    void onAlertTriggered(
+        std::uint64_t alertId,
+        int secretCount,
+        int emailCount,
+        int customCount,
+        const QStringList& secretItems,
+        const QStringList& emailItems,
+        const QStringList& customItems);
+    void onAlertDismissed();
 
 private:
-    storage::Database database_;
-    std::unique_ptr<enforcement::PasteCoordinator> coordinator_;
+    std::unique_ptr<core::CopyGuardController> controller_;
     std::unique_ptr<ui::TrayController> tray_;
-    std::unique_ptr<ui::DashboardWindow> dashboard_;
-    QPointer<ui::ConfirmationDialog> activeDialog_;
+    std::unique_ptr<ui::MainWindow> mainWindow_;
+    QPointer<ui::AlertDialog> activeAlert_;
+    std::uint64_t activeAlertId_ = 0;
 };
 
 } // namespace csg::app

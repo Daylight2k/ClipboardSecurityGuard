@@ -43,7 +43,8 @@ jobs:
           cmake -S . -B build/release -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded `
-            -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+            -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR" `
+            -DCSG_BUILD_TESTS=ON
 
       - name: Build (Release x64)
         shell: pwsh
@@ -62,15 +63,16 @@ jobs:
           New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
           Copy-Item "build/release/ClipboardSecurityGuard.exe" $stageDir
-          if (Test-Path "resources/banners") {
-            Copy-Item -Recurse -Force "resources/banners" "$stageDir/banners"
+          if (Test-Path "resources/status") {
+            Copy-Item -Recurse -Force "resources/status" "$stageDir/status"
           }
           if (Test-Path "resources/alerts") {
             Copy-Item -Recurse -Force "resources/alerts" "$stageDir/alerts"
           }
+          if (Test-Path "resources/icons") {
+            Copy-Item -Recurse -Force "resources/icons" "$stageDir/icons"
+          }
           Copy-Item "README.md" $stageDir
-          Copy-Item "docs/SECURITY_MODEL.md" $stageDir
-          Copy-Item "docs/PHASE0_SPIKE_REPORT.md" $stageDir
 
           & "$env:QT_ROOT_DIR\bin\windeployqt.exe" --release --no-translations --no-opengl-sw "$stageDir\ClipboardSecurityGuard.exe"
 

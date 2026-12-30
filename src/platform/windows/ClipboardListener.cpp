@@ -1,7 +1,5 @@
 #include "platform/windows/ClipboardListener.h"
 
-#include "platform/windows/ForegroundProcessResolver.h"
-
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -61,6 +59,44 @@ std::size_t boundedStrLen(const char* data, std::size_t maxBytes) noexcept {
         ++len;
     }
     return len;
+}
+
+bool isSafeMemoryFormat(UINT fmt) noexcept {
+    // Skip GDI / kernel handle formats that are NOT HGLOBAL memory blocks.
+    switch (fmt) {
+        case CF_BITMAP:
+        case CF_METAFILEPICT:
+        case CF_ENHMETAFILE:
+        case CF_PALETTE:
+        case CF_OWNERDISPLAY:
+        case CF_DSPBITMAP:
+        case CF_DSPMETAFILEPICT:
+        case CF_DSPENHMETAFILE:
+            return false;
+        default:
+            break;
+    }
+    if (fmt >= CF_GDIOBJFIRST && fmt <= CF_GDIOBJLAST) {
+        return false;
+    }
+
+    // Skip process-bound OLE/COM/Link formats that cannot survive cross-process restore
+    // and would waste quarantine budget or cause Excel to fall back to plain text.
+    if (fmt >= 0xC000) {
+        wchar_t name[128] = {};
+        const int len = ::GetClipboardFormatNameW(fmt, name, 128);
+        if (len > 0) {
+            const std::wstring_view n(name, static_cast<std::size_t>(len));
+            if (n == L"Ole Private Data" || n == L"DataObject" ||
+                n == L"Embed Source" || n == L"Object Descriptor" ||
+                n == L"Link Source" || n == L"Link Source Descriptor" ||
+                n == L"ObjectLink" || n == L"OwnerLink" || n == L"Link" ||
+                n == L"Native") {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 } // namespace
@@ -137,6 +173,111 @@ std::uint32_t ClipboardListener::currentSequenceNumber() noexcept {
     return static_cast<std::uint32_t>(::GetClipboardSequenceNumber());
 }
 
+bool ClipboardListener::quarantineClipboard(
+    HWND ownerHwnd,
+    std::vector<SavedClipboardFormat>& outSavedFormats,
+    std::uint32_t* outNewSequence) noexcept {
+    outSavedFormats.clear();
+    std::size_t totalBytes = 0;
+
+    bool ok = false;
+    {
+        ClipboardOpenGuard guard(ownerHwnd);
+        if (!guard) {
+            return false;
+        }
+
+        const UINT cfHtml = ::RegisterClipboardFormatW(L"HTML Format");
+
+        // Principle 1 & 2: Prioritize CF_UNICODETEXT and HTML Format first within the 64 MiB total RAM cap,
+        // then snapshot remaining memory-backed formats (RTF, BIFF12, XML, etc.) for faithful restore.
+        std::vector<UINT> orderedFormats;
+        UINT fmt = 0;
+        while ((fmt = ::EnumClipboardFormats(fmt)) != 0) {
+            if (!isSafeMemoryFormat(fmt)) {
+                continue;
+            }
+            if (fmt == CF_UNICODETEXT || (cfHtml != 0 && fmt == cfHtml)) {
+                orderedFormats.insert(orderedFormats.begin(), fmt);
+            } else {
+                orderedFormats.push_back(fmt);
+            }
+        }
+
+        for (UINT curFmt : orderedFormats) {
+            HANDLE hData = ::GetClipboardData(curFmt);
+            if (hData == nullptr) {
+                continue;
+            }
+            const SIZE_T sz = ::GlobalSize(hData);
+            if (sz == 0 || totalBytes + sz > kDefaultMaxQuarantineBytes) {
+                continue;
+            }
+            GlobalLockGuard lock(static_cast<HGLOBAL>(hData));
+            if (!lock) {
+                continue;
+            }
+            SavedClipboardFormat saved{};
+            saved.format = static_cast<std::uint32_t>(curFmt);
+            saved.bytes.resize(sz);
+            std::memcpy(saved.bytes.data(), lock.data(), sz);
+            totalBytes += sz;
+            outSavedFormats.push_back(std::move(saved));
+        }
+
+        ok = (::EmptyClipboard() != FALSE);
+    }
+
+    if (ok && outNewSequence != nullptr) {
+        *outNewSequence = currentSequenceNumber();
+    }
+    return ok;
+}
+
+bool ClipboardListener::restoreAllFormats(
+    HWND ownerHwnd,
+    const std::vector<SavedClipboardFormat>& savedFormats,
+    std::uint32_t* outNewSequence) noexcept {
+    if (savedFormats.empty()) {
+        return false;
+    }
+
+    bool anyWritten = false;
+    {
+        ClipboardOpenGuard guard(ownerHwnd);
+        if (!guard) {
+            return false;
+        }
+        if (::EmptyClipboard() == FALSE) {
+            return false;
+        }
+
+        for (const auto& saved : savedFormats) {
+            if (saved.bytes.empty()) continue;
+            HGLOBAL hMem = ::GlobalAlloc(GMEM_MOVEABLE, saved.bytes.size());
+            if (hMem == nullptr) continue;
+            {
+                GlobalLockGuard lock(hMem);
+                if (!lock) {
+                    ::GlobalFree(hMem);
+                    continue;
+                }
+                std::memcpy(const_cast<void*>(lock.data()), saved.bytes.data(), saved.bytes.size());
+            }
+            if (::SetClipboardData(static_cast<UINT>(saved.format), hMem) == nullptr) {
+                ::GlobalFree(hMem);
+            } else {
+                anyWritten = true;
+            }
+        }
+    }
+
+    if (anyWritten && outNewSequence != nullptr) {
+        *outNewSequence = currentSequenceNumber();
+    }
+    return anyWritten;
+}
+
 bool ClipboardListener::clearClipboard(HWND ownerHwnd, std::uint32_t* outNewSequence) noexcept {
     bool ok = false;
     {
@@ -156,6 +297,14 @@ bool ClipboardListener::clearClipboard(HWND ownerHwnd, std::uint32_t* outNewSequ
 bool ClipboardListener::setClipboardUtf8Text(
     HWND ownerHwnd,
     std::string_view utf8Text,
+    std::uint32_t* outNewSequence) noexcept {
+    return setClipboardTextAndHtml(ownerHwnd, utf8Text, {}, outNewSequence);
+}
+
+bool ClipboardListener::setClipboardTextAndHtml(
+    HWND ownerHwnd,
+    std::string_view utf8Text,
+    std::string_view cfHtmlRaw,
     std::uint32_t* outNewSequence) noexcept {
     if (utf8Text.empty()) {
         return clearClipboard(ownerHwnd, outNewSequence);
@@ -184,21 +333,45 @@ bool ClipboardListener::setClipboardUtf8Text(
         dst[wideLen] = L'\0';
     }
 
+    HGLOBAL hHtmlMem = nullptr;
+    const UINT cfHtml = cfHtmlRaw.empty() ? 0u : ::RegisterClipboardFormatW(L"HTML Format");
+    if (cfHtml != 0 && !cfHtmlRaw.empty()) {
+        hHtmlMem = ::GlobalAlloc(GMEM_MOVEABLE, cfHtmlRaw.size() + 1);
+        if (hHtmlMem != nullptr) {
+            GlobalLockGuard htmlLock(hHtmlMem);
+            if (htmlLock) {
+                auto* dst = const_cast<char*>(static_cast<const char*>(htmlLock.data()));
+                std::memcpy(dst, cfHtmlRaw.data(), cfHtmlRaw.size());
+                dst[cfHtmlRaw.size()] = '\0';
+            } else {
+                ::GlobalFree(hHtmlMem);
+                hHtmlMem = nullptr;
+            }
+        }
+    }
+
     {
         ClipboardOpenGuard guard(ownerHwnd);
         if (!guard) {
             ::GlobalFree(hMem);
+            if (hHtmlMem) ::GlobalFree(hHtmlMem);
             return false;
         }
         if (::EmptyClipboard() == FALSE) {
             ::GlobalFree(hMem);
+            if (hHtmlMem) ::GlobalFree(hHtmlMem);
             return false;
         }
         if (::SetClipboardData(CF_UNICODETEXT, hMem) == nullptr) {
             ::GlobalFree(hMem);
+            if (hHtmlMem) ::GlobalFree(hHtmlMem);
             return false;
         }
-        // Ownership of hMem transferred to the OS clipboard on success.
+        if (hHtmlMem != nullptr) {
+            if (::SetClipboardData(cfHtml, hHtmlMem) == nullptr) {
+                ::GlobalFree(hHtmlMem);
+            }
+        }
     }
 
     // Read sequence number AFTER CloseClipboard() so synthesized CF_TEXT/CF_OEMTEXT bumps are included.
@@ -212,9 +385,6 @@ ClipboardCapture ClipboardListener::readCurrentClipboard(HWND ownerHwnd, std::si
     ClipboardCapture capture{};
     capture.sequenceNumber = currentSequenceNumber();
     capture.capturedAtUtc = std::chrono::system_clock::now();
-
-    // Capture foreground process metadata as best-effort source hint.
-    capture.sourceProcess = ForegroundProcessResolver::resolveForeground();
 
     ClipboardOpenGuard clipGuard(ownerHwnd);
     if (!clipGuard) {
@@ -295,6 +465,8 @@ ClipboardCapture ClipboardListener::readCurrentClipboard(HWND ownerHwnd, std::si
         capture.textByteSize = utf8.size();
         capture.utf8Text = std::move(utf8);
         capture.status = ClipboardReadStatus::Ok;
+        // Principle 1: Do NOT read HTML or binary formats during normal capture;
+        // they are only snapshotted if sensitive content is actually detected.
         return capture;
     }
 
@@ -339,6 +511,8 @@ ClipboardCapture ClipboardListener::readCurrentClipboard(HWND ownerHwnd, std::si
         capture.textByteSize = utf8.size();
         capture.utf8Text = std::move(utf8);
         capture.status = ClipboardReadStatus::Ok;
+        // Principle 1: Do NOT read HTML or binary formats during normal capture;
+        // they are only snapshotted if sensitive content is actually detected.
         return capture;
     }
 

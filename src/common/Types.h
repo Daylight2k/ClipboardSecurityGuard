@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace csg {
 
@@ -66,17 +67,25 @@ struct ProcessIdentity {
     }
 };
 
+struct SavedClipboardFormat {
+    std::uint32_t format = 0;
+    std::vector<std::uint8_t> bytes;
+};
+
 struct ClipboardCapture {
     std::uint32_t sequenceNumber = 0;
     std::chrono::system_clock::time_point capturedAtUtc{};
     ClipboardReadStatus status = ClipboardReadStatus::Empty;
     ClipboardFormatFlags formats{};
     std::size_t textByteSize = 0;
-    std::string utf8Text; // Held transiently in memory only; never persisted or logged.
+    std::string utf8Text;      // Held transiently in memory only; never persisted or logged.
+    std::string htmlFormatRaw; // Optional CF_HTML payload (Excel/Word/Web rich formatting); transient only.
     std::optional<ProcessIdentity> sourceProcess;
 };
 
-constexpr std::size_t kDefaultMaxClipboardBytes = 1024 * 1024; // 1 MiB
+constexpr std::size_t kDefaultMaxClipboardBytes = 4 * 1024 * 1024;   // 4 MiB CF_UNICODETEXT scan limit
+constexpr std::size_t kDefaultMaxHtmlBytes = 32 * 1024 * 1024;       // 32 MiB CF_HTML masking limit (Excel styled tables are verbose)
+constexpr std::size_t kDefaultMaxQuarantineBytes = 64 * 1024 * 1024; // 64 MiB total RAM quarantine cap
 constexpr std::chrono::milliseconds kDefaultApprovalTtl{30000};
 
 [[nodiscard]] inline const char* toString(PasteShortcut shortcut) noexcept {

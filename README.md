@@ -4,95 +4,52 @@
 
 # Clipboard Security Guard
 
-**Clipboard Security Guard** is a lightweight, 100% local Windows desktop security utility that prevents accidental leaking or pasting of sensitive information (passwords, API keys, private keys, internal IP addresses, internal domains, confidential keywords) into untrusted or external applications.
+**Clipboard Security Guard** is a lightweight, 100% local Windows utility designed for everyday users — compact like UniKey, zero setup required. Whenever you copy text containing secrets, emails, or your own protected keywords/internal IPs, it quarantines the clipboard and pops up a clean red warning letting you **replace sensitive parts with `***`** in one click or **keep the original** (preserving Excel/Word formatting).
 
 ---
 
 ## Visual Overview
 
-### Sensitive Data Confirmation Alert
-When sensitive data is detected during a paste into an external application (or immediately on copy in **Copy Guard** mode), Clipboard Security Guard displays a clean confirmation dialog with an animated visual alert, source/destination app context, and redacted findings — never exposing raw secrets:
+### Compact Main Window (UniKey Style)
+Everything on one tiny, non-tech-friendly screen — animated ON/OFF status GIFs, a single ON/OFF toggle switch, auto-start with Windows, 2 simple checkboxes, and a tall auto-saving keyword box:
 
 <p align="center">
-  <img src="docs/images/confirm-dialog-preview.jpg" alt="Confirm Paste Dialog" width="85%" />
+  <img src="docs/images/main-window-preview.jpg" alt="Clipboard Security Guard Main Window" width="82%" />
 </p>
 
-### Dashboard & Embedded Settings
-Switch seamlessly between **Off**, **Paste Guard**, and **Copy Guard** using the 3-state sliding pill switch, monitor daily detections and redacted event history, and access auto-saving Settings directly inside the same window:
+### Red Security Warning Popup
+When sensitive content is copied, Clipboard Security Guard immediately holds the clipboard so nothing can be pasted by accident, lists each detected item clearly by category, and lets you choose **Hide It** (replaces sensitive parts with `***` while preserving Excel cell colors/tables) or **Keep Original**:
 
 <p align="center">
-  <img src="docs/images/dashboard-preview.jpg" alt="Clipboard Security Guard Dashboard" width="90%" />
+  <img src="docs/images/alert-dialog-preview.jpg" alt="Security Warning Dialog" width="80%" />
 </p>
 
 ---
 
 ## Key Features
 
-- **100% Local & Private:** All analysis runs locally on your PC. Nothing is ever sent to the internet, cloud services, or external AI. Raw clipboard content is never saved to disk, SQLite, or logs.
-- **3-State Protection Switch (`Off` / `Paste Guard` / `Copy Guard`):**
-  - **Off:** Temporarily disables clipboard inspection and paste interception.
-  - **Paste Guard (Default):** Lets you copy freely and intercepts `Ctrl+V` / `Shift+Insert` into external (non-trusted) apps with a confirmation prompt.
-  - **Copy Guard:** Inspects and quarantines sensitive text immediately on copy (also protecting against Right-Click -> Paste) and asks whether to restore or clear the clipboard. *Note: Copy Guard only inspects text within the configured size limit; files, images, and oversized text are ignored without spam notifications.*
-- **Automatic Local Detection:** Classifies copied text into **Safe**, **Warning**, or **Critical** using built-in detectors for:
-  - Passwords & secret assignments
-  - API keys & Bearer tokens
-  - Cloud credentials (AWS, GitHub, GitLab, Slack, Stripe)
-  - PEM & OpenSSH private keys
-  - Database connection strings with embedded credentials
-  - JSON Web Tokens (JWT)
-  - Configurable **Critical & Warning patterns** (supports internal IP ranges, CIDR, wildcards `*`, custom keywords, domains, and folder paths)
-  - Email addresses & phone numbers
-- **One-Time Safe Confirmation:** Each prompt lets you choose:
-  - **Allow once** (valid for **30 seconds** by default; automatically invalidated if the clipboard or active window changes)
-  - **Cancel** (keeps your clipboard intact in Paste Guard, or clears it in Copy Guard)
-  - **Trust this application…** (adds the destination app by exact executable path so future pastes won't prompt)
-- **UniKey-Style System Tray Icon:**
-  - Color-coded tray icon reflects the active protection mode at a glance (**Gray** = Off, **Blue + Checkmark** = Paste Guard, **Green + Shield** = Copy Guard).
-  - **Single-click** the tray icon to quickly cycle between the 3 protection modes.
-  - **Double-click** the tray icon to open the **Dashboard**.
-  - **Hover** over the tray icon for a quick status and shortcut tooltip.
-- **Embedded Auto-Save Settings:** Open Settings via the gear icon in the Dashboard — every change saves automatically with no Save/Cancel buttons needed.
-- **Multi-Language Support:** Switch between **English**, **Tiếng Việt**, and **한국어 (Korean)** directly in Settings.
-- **Customizable Alert & Banner GIFs:** Place animated `.gif` files in `alerts/` (`warning.gif`, `critical.gif`) or `banners/` next to the executable to personalize alerts and the scrolling Dashboard banner (automatically hidden if empty).
-- **Built-in Local Test Sandbox:** Test custom keywords, internal IP rules, and detectors directly inside Settings without copying real secrets.
+- **100% Local & Private:** Runs completely offline on your PC. Nothing is ever uploaded, logged, or saved to disk. Temporary RAM buffers are wiped with `SecureZeroMemory` immediately after your choice.
+- **Compact UniKey-Style Window:**
+  - **Left panel:** Separate animated GIFs for **ON** (`status/on.gif`) and **OFF** (`status/off.gif`), one-click **ON/OFF** switch, **Start with Windows** checkbox, and quick **VI / EN / KO** language switcher.
+  - **Right panel (1:2 layout):** 2 simple checkboxes (**Passwords & Secret Keys**, **Email Addresses**) above a tall auto-saving text box for **Protected Keywords** (supports `*` wildcards, internal IP prefixes, and CIDR ranges).
+- **Safe Copy Quarantine + One-Click `***` Masking:**
+  - Works everywhere — including `Ctrl+V`, Right-Click → Paste, and `Win+V` (no keyboard hook required).
+  - **Quarantines clipboard before confirmation** so accidental pastes cannot leak data while the popup is open; copying again while a popup is open automatically updates to the latest copy.
+  - **Excel & Rich Format Preservation:**
+    - Clicking **Hide It** replaces only the sensitive text with `***` in both plain text and `HTML Format` (preserving Excel cell colors, borders, and table layout up to 32 MB HTML).
+    - Clicking **Keep Original** restores all snapshotted formats (up to 64 MB total RAM cap) including Excel colors, borders, and formulas.
+  - Silently ignores images, files, and oversized text (> 4 MB) so everyday workflow is never interrupted.
+- **UniKey-Style System Tray:**
+  - **Single-click** tray icon: Toggle **ON / OFF** immediately.
+  - **Double-click** tray icon: Open the window.
+  - **Close (`×`)** minimizes quietly to the system tray.
+- **Customizable GIFs:** Replace `status/on.gif`, `status/off.gif`, or `alerts/alert.gif` next to `ClipboardSecurityGuard.exe` with your own animated GIFs anytime.
 
 ---
 
 ## How to Use
 
-### 1. Download & Run
-1. Download the latest portable archive (`ClipboardSecurityGuard-vX.Y.Z-win64.zip`) from the [Releases](https://github.com/Daylight2k/ClipboardSecurityGuard/releases) page.
-2. Extract the `.zip` folder anywhere on your PC.
-3. Double-click **`ClipboardSecurityGuard.exe`** to start it in the Windows system tray.
-   - To open the Dashboard immediately on launch, run:
-     ```powershell
-     .\ClipboardSecurityGuard.exe --show-dashboard
-     ```
-
-### 2. Using the System Tray & Dashboard
-- **Single-click** the tray icon to cycle modes: `Off → Paste Guard → Copy Guard → Off`.
-- **Double-click** the tray icon to open the **Dashboard**.
-- **Right-click** the tray icon to:
-  - **Open Dashboard**
-  - Switch protection mode directly (**Off**, **Paste Guard**, **Copy Guard**)
-  - View the **Recent alert**
-  - Open **Trusted Applications…** or **Settings…**
-  - **Exit**
-
-### 3. Configuring Settings
-Click the **gear icon** at the top-left of the Dashboard (or choose **Settings…** from the tray menu):
-- **General & Policy:** Change UI language (`English` / `Tiếng Việt` / `한국어`), enable **Start with Windows**, adjust the confirmation expiry time (in seconds, default **30 s**), set max analyzed text size (in MB), and configure Warning/Critical actions.
-- **Trusted Applications:** Add or remove `.exe` programs that you trust to receive sensitive pastes without confirmation.
-- **Rules & Keywords:** Unified view split into **Critical** and **Warning** sections — toggle built-in detectors and enter your own internal IP ranges, CIDR blocks, wildcard (`*`) patterns, domains, paths, or custom keywords (one per line).
-- **History & Retention:** Choose how long redacted event history is kept (`7`, `30`, or `90` days) or click **Clear Event History Now**.
-- **Diagnostics & Test:** Paste sample text into the local test box to preview how your rules classify it.
-
----
-
-## Known Limitations
-
-Clipboard Security Guard runs as a standard Windows user application (no administrator privileges or kernel driver required):
-
-- **Protected paste shortcuts (Paste Guard):** Intercepts common keyboard paste shortcuts (`Ctrl+V` and `Shift+Insert`) in standard-user applications.
-- **Not universally intercepted in Paste Guard:** Right-click context menus (`Paste`), Windows Clipboard History (`Win+V`), application `Edit -> Paste` menus, elevated (Run as Administrator) windows, Remote Desktop (RDP) clipboard redirection, drag-and-drop, and direct programmatic clipboard reads cannot be universally blocked by a standard user-mode hook. Use **Copy Guard** mode if you want sensitive text quarantined immediately upon copying.
-- If keyboard monitoring cannot be activated, the app switches to a visible **Degraded / Monitor-Only** status instead of claiming pastes are blocked.
+1. Download `ClipboardSecurityGuard-vX.Y.Z-win64.zip` from [Releases](https://github.com/Daylight2k/ClipboardSecurityGuard/releases) and extract it anywhere.
+2. Double-click **`ClipboardSecurityGuard.exe`**.
+3. Turn the switch **ON**, pick your checkboxes, and optionally type any protected keywords or internal IP ranges (one per line, e.g. `10.1*`, `192.168.1.*`, `10.0.0.0/8`, `SECRET-*`).
+4. Copy text normally — if anything sensitive is detected, click **Hide It** to replace sensitive parts with `***`, or **Keep Original** to restore the original clipboard.

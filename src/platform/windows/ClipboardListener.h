@@ -36,11 +36,29 @@ public:
 
     [[nodiscard]] static std::uint32_t currentSequenceNumber() noexcept;
 
+    // Atomically snapshots all memory-backed clipboard formats (Excel, Word, HTML, Unicode text...)
+    // and empties the clipboard in a single OpenClipboard lock so nothing can be pasted until confirmed.
+    [[nodiscard]] static bool quarantineClipboard(
+        HWND ownerHwnd,
+        std::vector<SavedClipboardFormat>& outSavedFormats,
+        std::uint32_t* outNewSequence = nullptr) noexcept;
+
+    // Restores all previously quarantined clipboard formats verbatim (preserving Excel colors/formulas).
+    [[nodiscard]] static bool restoreAllFormats(
+        HWND ownerHwnd,
+        const std::vector<SavedClipboardFormat>& savedFormats,
+        std::uint32_t* outNewSequence = nullptr) noexcept;
+
     // Used exclusively in CopyGuard mode to quarantine/restore flagged text.
     [[nodiscard]] static bool clearClipboard(HWND ownerHwnd, std::uint32_t* outNewSequence = nullptr) noexcept;
     [[nodiscard]] static bool setClipboardUtf8Text(
         HWND ownerHwnd,
         std::string_view utf8Text,
+        std::uint32_t* outNewSequence = nullptr) noexcept;
+    [[nodiscard]] static bool setClipboardTextAndHtml(
+        HWND ownerHwnd,
+        std::string_view utf8Text,
+        std::string_view cfHtmlRaw,
         std::uint32_t* outNewSequence = nullptr) noexcept;
 
 private:

@@ -1,9 +1,6 @@
 #pragma once
 
-#include "enforcement/PasteCoordinator.h"
-
 #include <QAction>
-#include <QIcon>
 #include <QMenu>
 #include <QObject>
 #include <QSystemTrayIcon>
@@ -16,40 +13,28 @@ class TrayController : public QObject {
 
 public:
     explicit TrayController(QObject* parent = nullptr);
-    ~TrayController() override = default;
+    ~TrayController() override;
 
     void show();
-    void updateStatus(enforcement::GuardStatus status, const QString& detail);
-    void updateProtectionMode(policy::ProtectionMode mode);
-    void updateRecentAlert(const QString& summary);
-    void showNotification(const QString& title, const QString& message, bool isWarning = false);
+    void updateEnabled(bool enabled);
     void retranslateUi();
 
 signals:
-    void openDashboardRequested();
-    void cycleModeRequested();
-    void toggleMonitoringRequested();
-    void openTrustedAppsRequested();
-    void openSettingsRequested();
+    void openWindowRequested();
+    void toggleEnabledRequested();
     void exitRequested();
 
 private:
-    static QIcon createStatusIcon(enforcement::GuardStatus status, policy::ProtectionMode mode);
+    [[nodiscard]] QIcon buildTrayIcon(bool enabled) const;
+    void refreshIconAndTooltip();
 
-    QSystemTrayIcon* trayIcon_ = nullptr;
-    QMenu* menu_ = nullptr;
-    QAction* openDashAction_ = nullptr;
+    QSystemTrayIcon trayIcon_;
+    QMenu menu_;
+    QAction* openAction_ = nullptr;
     QAction* toggleAction_ = nullptr;
-    QAction* recentAlertAction_ = nullptr;
-    QAction* trustedAction_ = nullptr;
-    QAction* settingsAction_ = nullptr;
     QAction* exitAction_ = nullptr;
-
-    enforcement::GuardStatus lastStatus_ = enforcement::GuardStatus::Paused;
-    policy::ProtectionMode lastMode_ = policy::ProtectionMode::PasteGuard;
-    QString lastDetail_;
-    QString lastAlertSummary_;
     QTimer singleClickTimer_;
+    bool enabled_ = true;
 };
 
 } // namespace csg::ui
