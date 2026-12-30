@@ -35,9 +35,9 @@ Ngay khi phát hiện dữ liệu nhạy cảm, ứng dụng khóa tạm clipboa
 - **Khóa Clipboard an toàn & Che bằng `***` chỉ với 1 click:**
   - Hoạt động với mọi cách dán (`Ctrl+V`, chuột phải → Dán, `Win+V`) mà không cần cài keyboard hook.
   - **Khóa tạm clipboard trước khi xác nhận** nên không thể lỡ tay dán lộ khi hộp thoại đang mở; nếu bạn copy nội dung mới trong lúc hộp thoại đang mở, cảnh báo tự động cập nhật theo lần copy mới nhất (hoặc tự đóng nếu nội dung mới an toàn).
-  - **Giữ nguyên định dạng bảng Excel / Word:**
-    - Bấm **Che thông tin**: tự động thay đúng các đoạn nhạy cảm bằng `***` trên cả văn bản thuần lẫn `HTML Format` (giữ màu nền ô, viền, bố cục bảng Excel lên tới 32 MB HTML).
-    - Bấm **Giữ nguyên**: khôi phục nguyên vẹn toàn bộ định dạng gốc trên clipboard (màu sắc, viền, công thức Excel, tối đa 64 MB RAM tạm).
+  - **Giữ nguyên định dạng (Excel, Word, Outlook, Web…):**
+    - Bấm **Che thông tin**: tự động thay đúng các đoạn nhạy cảm bằng `***` trên cả văn bản thuần lẫn `HTML Format` (giữ màu nền, viền, chữ in đậm, bố cục bảng lên tới 32 MB HTML).
+    - Bấm **Giữ nguyên**: khôi phục nguyên vẹn toàn bộ định dạng gốc trên clipboard (màu sắc, viền, công thức Excel, định dạng văn bản, tối đa 64 MB RAM tạm).
   - Tự động bỏ qua ảnh, tệp tin và văn bản quá lớn (> 4 MB) để không làm gián đoạn công việc.
 - **Icon khay hệ thống (Taskbar) kiểu UniKey:**
   - **1 click:** Bật / Tắt nhanh (đổi ngay giữa icon khiên xanh có Husky và icon khiên xám trơn).
